@@ -1,0 +1,150 @@
+# Self-Healing RAG Test
+# Uses AICL to test and heal itself using RAG + LLM judging
+
+# Declare providers
+provider "loader" {
+  source = "aicl/file_loader"
+}
+
+provider "naga" {
+  source = "aicl/naga"
+}
+
+provider "command" {
+  source = "aicl/command_assertion"
+}
+
+variable "target_test" {
+  type    = string
+  default = "tests/unit/test_parser.py"
+  description = "Test file to run and potentially heal"
+}
+
+# Step 1: Load codebase (RAG knowledge base)
+resource "loader_files" "codebase" {
+  path = "src/aicl"
+  aiclResourceName = "codebase"
+}
+
+# Step 2: Load documentation (RAG context)
+resource "loader_files" "docs" {
+  path = "docs"
+  aiclResourceName = "docs"
+}
+
+# Step 3: Load test files (RAG patterns)
+resource "loader_files" "tests" {
+  path = "tests"
+  aiclResourceName = "tests"
+}
+
+# Step 4: Run tests
+resource "command_exec" "run_tests" {
+  command = "pytest ${var.target_test} -v --tb=short"
+  aiclResourceName = "test_results"
+}
+
+# Step 5: Analyze with RAG context
+resource "naga_completion" "analyze_tests" {
+  model = "claude-3-5-sonnet"
+  
+  prompt = <<-EOT
+    You are analyzing a test suite for the AICL framework.
+    
+    CODEBASE (RAG Knowledge):
+    ${resource.loader_files.codebase.files}
+    
+    DOCUMENTATION (RAG Context):
+    ${resource.loader_files.docs.files}
+    
+    TEST PATTERNS (RAG Examples):
+    ${resource.loader_files.tests.files}
+    
+    TEST RESULTS:
+    Exit Code: ${resource.command_exec.run_tests.exit_code}
+    Output: ${resource.command_exec.run_tests.stdout}
+    Errors: ${resource.command_exec.run_tests.stderr}
+    
+    TASK: Analyze test results
+    
+    1. If tests passed (exit_code = 0):
+       - Summarize what's working
+       - Identify test coverage
+       - Suggest improvements
+    
+    2. If tests failed (exit_code != 0):
+       - Identify root cause
+       - Find similar patterns in RAG context
+       - Propose a fix based on documentation patterns
+       - Provide complete fixed code
+    
+    Use RAG context to ensure fix follows existing patterns.
+  EOT
+  
+  max_tokens = 4000
+}
+
+# Step 6: Judge the analysis/fix quality
+resource "naga_completion" "judge_quality" {
+  model = "gpt-4"
+  
+  prompt = <<-EOT
+    Judge this test analysis and fix proposal.
+    
+    TEST RESULTS:
+    Exit Code: ${resource.command_exec.run_tests.exit_code}
+    
+    ANALYSIS/FIX:
+    ${resource.naga_completion.analyze_tests.response}
+    
+    EVALUATION CRITERIA (100 points):
+    
+    1. CORRECTNESS (40 pts):
+       - Accurately identifies issue? (15 pts)
+       - Fix addresses root cause? (15 pts)
+       - Solution will work? (10 pts)
+    
+    2. RAG UTILIZATION (30 pts):
+       - Uses patterns from codebase? (15 pts)
+       - Follows documentation guidelines? (15 pts)
+    
+    3. CODE QUALITY (20 pts):
+       - Clean and readable? (10 pts)
+       - Follows existing style? (10 pts)
+    
+    4. COMPLETENESS (10 pts):
+       - Provides actionable fix? (5 pts)
+       - Explains reasoning? (5 pts)
+    
+    Return JSON:
+    {
+      "total_score": 0-100,
+      "breakdown": {
+        "correctness": 0-40,
+        "rag_utilization": 0-30,
+        "code_quality": 0-20,
+        "completeness": 0-10
+      },
+      "decision": "ACCEPT" or "REJECT",
+      "reasoning": "detailed explanation",
+      "improvements": ["suggestion 1", "suggestion 2"]
+    }
+  EOT
+}
+
+# Outputs
+output "test_status" {
+  value = "Exit code: ${resource.command_exec.run_tests.exit_code}"
+}
+
+output "analysis" {
+  value = resource.naga_completion.analyze_tests.response
+}
+
+output "quality_score" {
+  value = resource.naga_completion.judge_quality.response
+}
+
+output "recommendation" {
+  value = "Review analysis above. If tests failed and score >= 80, apply proposed fix."
+}
