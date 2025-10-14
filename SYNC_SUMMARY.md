@@ -200,10 +200,39 @@ cp /path/to/tofu-aicl/CLI_SETUP.md \
 
 ---
 
+---
+
+## Provider Additions (October 13, 2025 - Update)
+
+### Missing Providers Added
+- **`naga/`** - Universal LLM provider (4 files)
+  - Supports multiple LLM backends
+  - Unified completion and embedding interface
+  - Configuration: `config.yaml`, `server.py`, `Dockerfile`, `requirements.txt`
+
+- **`ragie/`** - RAG engine integration (3 files)
+  - Document indexing and retrieval
+  - RAG-powered query interface
+  - Configuration: `config.yaml`, `server.py`, `__init__.py`
+
+### Complete Provider List (9 providers)
+1. `file_loader` - File system operations
+2. `command_assertion` - Shell command execution
+3. `text_splitter` - Text chunking
+4. `openai` - OpenAI embeddings
+5. `azure_openai` - Azure OpenAI embeddings
+6. `openrouter` - Multi-model LLM access
+7. **`naga`** - Universal LLM provider ✨ NEW
+8. **`ragie`** - RAG engine integration ✨ NEW
+9. `pinecone` - Vector database
+
+---
+
 ## Status
 
 ✅ **Sync Complete**  
 ✅ **Documentation Comprehensive**  
+✅ **All Providers Included**  
 ✅ **Ready for Use**
 
-All essential documentation and guides from tofu-aicl have been successfully copied to terramiso.
+All essential documentation, guides, and providers from tofu-aicl have been successfully copied to terramiso.

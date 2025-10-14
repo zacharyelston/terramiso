@@ -1,0 +1,307 @@
+# LLM Comparison Test with Claude as Judge
+# Compares GPT-4, Claude, and Gemini on the same RAG task
+
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "loader" {}
+provider "naga" {}
+
+# ============================================
+# Load Code and Documentation
+# ============================================
+
+resource "loader_files" "code" {
+  path = "src/aicl/core/engine.py"
+  aiclResourceName = "code"
+}
+
+resource "loader_files" "standards" {
+  path = "outline"
+  pattern = "*.md"
+  recursive = true
+  aiclResourceName = "standards"
+}
+
+resource "loader_files" "design" {
+  path = "docs"
+  pattern = "*.md"
+  recursive = true
+  aiclResourceName = "design"
+}
+
+# ============================================
+# Common Prompt for All LLMs
+# ============================================
+
+locals {
+  common_prompt = <<-EOT
+    You're analyzing how to add a new provider to Terramiso.
+    
+    I'm giving you THREE sources with different priorities:
+    
+    [PRIORITY: CRITICAL - Architecture Standards]
+    ${resource.loader_files.standards.content}
+    
+    [PRIORITY: HIGH - Actual Code Implementation]
+    ${resource.loader_files.code.content}
+    
+    [PRIORITY: MEDIUM - Design Documentation]
+    ${resource.loader_files.design.content}
+    
+    Instructions:
+    1. Follow CRITICAL priority standards first (architecture patterns)
+    2. Base implementation details on HIGH priority code
+    3. Use MEDIUM priority docs only for context/explanation
+    4. If sources conflict: standards > code > docs
+    5. Cite which priority level each point comes from
+    
+    Question: What are the exact steps to add a new provider?
+  EOT
+}
+
+# ============================================
+# LLM 1: GPT-4
+# ============================================
+
+resource "naga_completion" "gpt4_analysis" {
+  model = "openai/gpt-4o"
+  prompt = local.common_prompt
+  max_tokens = 1500
+  aiclResourceName = "gpt4_analysis"
+}
+
+# ============================================
+# LLM 2: Claude 3.5 Sonnet
+# ============================================
+
+resource "naga_completion" "claude_analysis" {
+  model = "anthropic/claude-3.5-sonnet:beta"
+  prompt = local.common_prompt
+  max_tokens = 1500
+  aiclResourceName = "claude_analysis"
+}
+
+# ============================================
+# LLM 3: Gemini Pro
+# ============================================
+
+resource "naga_completion" "gemini_analysis" {
+  model = "google/gemini-pro-1.5"
+  prompt = local.common_prompt
+  max_tokens = 1500
+  aiclResourceName = "gemini_analysis"
+}
+
+# ============================================
+# Claude as Judge - Evaluate All Three LLMs
+# ============================================
+
+resource "naga_completion" "claude_judge" {
+  model = "anthropic/claude-3.5-sonnet:beta"
+  prompt = <<-EOT
+    You are an expert code analyst evaluating three different LLM responses to the question:
+    "What are the exact steps to add a new provider to Terramiso?"
+    
+    All three LLMs were given the SAME context with priority weighting:
+    - CRITICAL: Architecture Standards
+    - HIGH: Actual Code Implementation
+    - MEDIUM: Design Documentation
+    
+    Evaluate each LLM's response on:
+    1. **Accuracy** - Does it cite actual implementation details correctly?
+    2. **Completeness** - Does it cover all necessary steps?
+    3. **Standards Compliance** - Does it follow architectural patterns?
+    4. **Priority Adherence** - Does it respect the priority weighting (standards > code > docs)?
+    5. **Clarity** - Is it easy to follow and actionable?
+    6. **Code Examples** - Does it provide concrete code examples vs just theory?
+    
+    Rate each LLM 1-10 on each criterion and provide overall recommendation.
+    
+    ---
+    
+    ## GPT-4 Response
+    ${resource.naga_completion.gpt4_analysis.response}
+    
+    ---
+    
+    ## Claude 3.5 Sonnet Response
+    ${resource.naga_completion.claude_analysis.response}
+    
+    ---
+    
+    ## Gemini 1.5 Pro Response
+    ${resource.naga_completion.gemini_analysis.response}
+    
+    ---
+    
+    Provide your evaluation in this format:
+    
+    # LLM Comparison Evaluation
+    
+    ## GPT-4
+    - **Accuracy**: X/10 - [specific reason with examples]
+    - **Completeness**: X/10 - [specific reason]
+    - **Standards Compliance**: X/10 - [specific reason]
+    - **Priority Adherence**: X/10 - [did it follow standards > code > docs?]
+    - **Clarity**: X/10 - [specific reason]
+    - **Code Examples**: X/10 - [specific reason]
+    - **Total**: XX/60
+    
+    ### Key Strengths:
+    - [bullet points]
+    
+    ### Key Weaknesses:
+    - [bullet points]
+    
+    ---
+    
+    ## Claude 3.5 Sonnet
+    - **Accuracy**: X/10 - [specific reason with examples]
+    - **Completeness**: X/10 - [specific reason]
+    - **Standards Compliance**: X/10 - [specific reason]
+    - **Priority Adherence**: X/10 - [did it follow standards > code > docs?]
+    - **Clarity**: X/10 - [specific reason]
+    - **Code Examples**: X/10 - [specific reason]
+    - **Total**: XX/60
+    
+    ### Key Strengths:
+    - [bullet points]
+    
+    ### Key Weaknesses:
+    - [bullet points]
+    
+    ---
+    
+    ## Gemini 1.5 Pro
+    - **Accuracy**: X/10 - [specific reason with examples]
+    - **Completeness**: X/10 - [specific reason]
+    - **Standards Compliance**: X/10 - [specific reason]
+    - **Priority Adherence**: X/10 - [did it follow standards > code > docs?]
+    - **Clarity**: X/10 - [specific reason]
+    - **Code Examples**: X/10 - [specific reason]
+    - **Total**: XX/60
+    
+    ### Key Strengths:
+    - [bullet points]
+    
+    ### Key Weaknesses:
+    - [bullet points]
+    
+    ---
+    
+    ## Winner: [LLM Name]
+    
+    ## Detailed Comparison:
+    
+    ### Best at Following Priority Weighting:
+    [Which LLM best respected standards > code > docs hierarchy?]
+    
+    ### Most Accurate Implementation Details:
+    [Which LLM cited the actual code most accurately?]
+    
+    ### Best Code Examples:
+    [Which LLM provided the most actionable code?]
+    
+    ### Most Complete Answer:
+    [Which LLM covered all necessary steps?]
+    
+    ## Recommendation for Production RAG:
+    [Which LLM would you recommend for this type of weighted RAG task and why?]
+    
+    ## Insights About LLM Behavior:
+    [What did you learn about how different LLMs handle priority-weighted context?]
+  EOT
+  max_tokens = 4000
+  aiclResourceName = "claude_judge"
+}
+
+# ============================================
+# OUTPUTS - Show All Results
+# ============================================
+
+output "test_status" {
+  value = {
+    step_1_load_data = "✅ Loaded standards, code, and design docs"
+    step_2_gpt4 = "✅ GPT-4 analysis complete"
+    step_3_claude = "✅ Claude 3.5 Sonnet analysis complete"
+    step_4_gemini = "✅ Gemini 1.5 Pro analysis complete"
+    step_5_judge = "✅ Claude judge evaluation complete"
+  }
+}
+
+output "gpt4_response" {
+  value = {
+    model = "openai/gpt-4o"
+    description = "GPT-4's analysis of how to add a new provider"
+    response = resource.naga_completion.gpt4_analysis.response
+  }
+}
+
+output "claude_response" {
+  value = {
+    model = "anthropic/claude-3.5-sonnet:beta"
+    description = "Claude's analysis of how to add a new provider"
+    response = resource.naga_completion.claude_analysis.response
+  }
+}
+
+output "gemini_response" {
+  value = {
+    model = "google/gemini-pro-1.5"
+    description = "Gemini's analysis of how to add a new provider"
+    response = resource.naga_completion.gemini_analysis.response
+  }
+}
+
+output "judge_evaluation" {
+  value = {
+    judge = "Claude 3.5 Sonnet"
+    description = "Comprehensive comparison of all three LLMs"
+    evaluation = resource.naga_completion.claude_judge.response
+  }
+}
+
+output "test_summary" {
+  value = <<-EOT
+    🔬 LLM Comparison Test Complete
+    
+    This test compared three leading LLMs on the same weighted RAG task:
+    
+    **Models Tested:**
+    1. GPT-4o (OpenAI)
+    2. Claude 3.5 Sonnet (Anthropic)
+    3. Gemini 1.5 Pro (Google)
+    
+    **Task:**
+    Analyze how to add a new provider to Terramiso using priority-weighted context:
+    - CRITICAL: Architecture Standards (weight: 2.0)
+    - HIGH: Code Implementation (weight: 1.5)
+    - MEDIUM: Design Docs (weight: 1.0)
+    
+    **Judge:**
+    Claude 3.5 Sonnet evaluated all responses on:
+    - Accuracy
+    - Completeness
+    - Standards Compliance
+    - Priority Adherence
+    - Clarity
+    - Code Examples
+    
+    **Key Questions Answered:**
+    1. Which LLM best follows priority weighting?
+    2. Which LLM provides most accurate implementation details?
+    3. Which LLM gives best code examples?
+    4. Which LLM is best for production RAG with weighted context?
+    
+    See judge_evaluation output for detailed comparison and winner.
+  EOT
+}

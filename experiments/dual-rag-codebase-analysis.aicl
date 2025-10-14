@@ -1,0 +1,345 @@
+# Dual RAG Codebase Analysis
+# Demonstrates using separate RAG indices for code vs design docs
+# with different ranking priorities to maintain focus on standards
+
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+    text_splitter = {
+      source = "aicl/text_splitter"
+    }
+    openai = {
+      source = "aicl/openai"
+    }
+    pinecone = {
+      source = "aicl/pinecone"
+    }
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "loader" {}
+provider "text_splitter" {}
+provider "openai" {}
+provider "pinecone" {}
+provider "naga" {}
+
+# ============================================
+# PART 1: Load Code Files (High Priority)
+# ============================================
+
+resource "loader_files" "source_code" {
+  path = "src/aicl"
+  pattern = "*.py"
+  recursive = true
+  aiclResourceName = "source_code"
+}
+
+resource "text_splitter_text" "code_chunks" {
+  text = resource.loader_files.source_code.content
+  chunk_size = 1000
+  chunk_overlap = 200
+  aiclResourceName = "code_chunks"
+}
+
+resource "openai_embedding" "code_embeddings" {
+  text = resource.text_splitter_text.code_chunks.chunks
+  model = "text-embedding-3-small"
+  aiclResourceName = "code_embeddings"
+}
+
+# Store in Pinecone with namespace "code" and metadata priority=high
+resource "pinecone_upsert" "code_index" {
+  index_name = "terramiso-codebase"
+  namespace = "code"
+  vectors = [
+    for i, chunk in resource.text_splitter_text.code_chunks.chunks : {
+      id = "code-${i}"
+      values = resource.openai_embedding.code_embeddings.embeddings[i]
+      metadata = {
+        text = chunk
+        type = "code"
+        priority = "high"
+        source = "src/aicl"
+        weight = 1.5  # Higher weight for code
+      }
+    }
+  ]
+  aiclResourceName = "code_index"
+}
+
+# ============================================
+# PART 2: Load Design Documentation (Lower Priority)
+# ============================================
+
+resource "loader_files" "design_docs" {
+  path = "docs"
+  pattern = "*.md"
+  recursive = true
+  aiclResourceName = "design_docs"
+}
+
+resource "text_splitter_text" "design_chunks" {
+  text = resource.loader_files.design_docs.content
+  chunk_size = 1000
+  chunk_overlap = 200
+  aiclResourceName = "design_chunks"
+}
+
+resource "openai_embedding" "design_embeddings" {
+  text = resource.text_splitter_text.design_chunks.chunks
+  model = "text-embedding-3-small"
+  aiclResourceName = "design_embeddings"
+}
+
+# Store in Pinecone with namespace "design" and metadata priority=medium
+resource "pinecone_upsert" "design_index" {
+  index_name = "terramiso-codebase"
+  namespace = "design"
+  vectors = [
+    for i, chunk in resource.text_splitter_text.design_chunks.chunks : {
+      id = "design-${i}"
+      values = resource.openai_embedding.design_embeddings.embeddings[i]
+      metadata = {
+        text = chunk
+        type = "design"
+        priority = "medium"
+        source = "docs"
+        weight = 1.0  # Standard weight for design docs
+      }
+    }
+  ]
+  aiclResourceName = "design_index"
+}
+
+# ============================================
+# PART 3: Load Architecture/Standards (Highest Priority)
+# ============================================
+
+resource "loader_files" "architecture_docs" {
+  path = "."
+  pattern = "ARCHITECTURE*.md"
+  recursive = false
+  aiclResourceName = "architecture_docs"
+}
+
+resource "text_splitter_text" "arch_chunks" {
+  text = resource.loader_files.architecture_docs.content
+  chunk_size = 1000
+  chunk_overlap = 200
+  aiclResourceName = "arch_chunks"
+}
+
+resource "openai_embedding" "arch_embeddings" {
+  text = resource.text_splitter_text.arch_chunks.chunks
+  model = "text-embedding-3-small"
+  aiclResourceName = "arch_embeddings"
+}
+
+# Store in Pinecone with namespace "standards" and metadata priority=critical
+resource "pinecone_upsert" "standards_index" {
+  index_name = "terramiso-codebase"
+  namespace = "standards"
+  vectors = [
+    for i, chunk in resource.text_splitter_text.arch_chunks.chunks : {
+      id = "standard-${i}"
+      values = resource.openai_embedding.arch_embeddings.embeddings[i]
+      metadata = {
+        text = chunk
+        type = "standard"
+        priority = "critical"
+        source = "architecture"
+        weight = 2.0  # Highest weight for standards
+      }
+    }
+  ]
+  aiclResourceName = "standards_index"
+}
+
+# ============================================
+# PART 4: Query with Weighted Retrieval
+# ============================================
+
+# Query 1: Focus on code implementation (high weight on code namespace)
+resource "pinecone_query" "code_focused_query" {
+  index_name = "terramiso-codebase"
+  namespace = "code"
+  query_vector = resource.openai_embedding.query_embedding_code.embedding
+  top_k = 5
+  filter = {
+    priority = "high"
+  }
+  aiclResourceName = "code_focused_results"
+}
+
+resource "openai_embedding" "query_embedding_code" {
+  text = "How does the engine start providers in subprocess mode?"
+  model = "text-embedding-3-small"
+  aiclResourceName = "query_embedding_code"
+}
+
+# Query 2: Multi-namespace query with priority weighting
+resource "pinecone_query" "weighted_query" {
+  index_name = "terramiso-codebase"
+  # Query across all namespaces but with metadata filtering
+  query_vector = resource.openai_embedding.query_embedding_weighted.embedding
+  top_k = 10
+  include_metadata = true
+  aiclResourceName = "weighted_results"
+}
+
+resource "openai_embedding" "query_embedding_weighted" {
+  text = "What are the best practices for adding a new provider?"
+  model = "text-embedding-3-small"
+  aiclResourceName = "query_embedding_weighted"
+}
+
+# ============================================
+# PART 5: LLM Analysis with Context Ranking
+# ============================================
+
+# Combine results with priority weighting
+locals {
+  # Sort results by priority weight
+  sorted_results = sort([
+    for result in resource.pinecone_query.weighted_results.matches : {
+      text = result.metadata.text
+      score = result.score * result.metadata.weight  # Apply weight multiplier
+      type = result.metadata.type
+      priority = result.metadata.priority
+    }
+  ], "score", "desc")
+  
+  # Build context with highest priority first
+  ranked_context = join("\n\n---\n\n", [
+    for result in local.sorted_results : 
+    "[${result.priority}] ${result.type}: ${result.text}"
+  ])
+}
+
+resource "naga_completion" "analysis" {
+  model = "claude-3-5-sonnet"
+  prompt = <<-EOT
+    You are analyzing the Terramiso codebase to answer: "What are the best practices for adding a new provider?"
+    
+    Context is provided in priority order (critical > high > medium):
+    - CRITICAL: Architecture standards and patterns
+    - HIGH: Actual code implementation
+    - MEDIUM: Design documentation
+    
+    Context (ranked by priority):
+    ${local.ranked_context}
+    
+    Instructions:
+    1. Focus primarily on CRITICAL and HIGH priority context
+    2. Use MEDIUM priority context only for supplementary information
+    3. Cite which priority level each recommendation comes from
+    4. Ensure recommendations align with the architecture standards
+    
+    Provide a comprehensive answer with specific code examples and references.
+  EOT
+  max_tokens = 2000
+  aiclResourceName = "provider_best_practices"
+}
+
+# ============================================
+# OUTPUTS
+# ============================================
+
+output "indexing_summary" {
+  value = {
+    code_chunks = length(resource.text_splitter_text.code_chunks.chunks)
+    design_chunks = length(resource.text_splitter_text.design_chunks.chunks)
+    standard_chunks = length(resource.text_splitter_text.arch_chunks.chunks)
+    total_vectors = (
+      length(resource.text_splitter_text.code_chunks.chunks) +
+      length(resource.text_splitter_text.design_chunks.chunks) +
+      length(resource.text_splitter_text.arch_chunks.chunks)
+    )
+  }
+}
+
+output "namespace_strategy" {
+  value = {
+    code = {
+      namespace = "code"
+      priority = "high"
+      weight = 1.5
+      purpose = "Actual implementation details and code patterns"
+    }
+    design = {
+      namespace = "design"
+      priority = "medium"
+      weight = 1.0
+      purpose = "General documentation and design decisions"
+    }
+    standards = {
+      namespace = "standards"
+      priority = "critical"
+      weight = 2.0
+      purpose = "Architecture patterns and coding standards"
+    }
+  }
+}
+
+output "code_focused_results" {
+  value = [
+    for match in resource.pinecone_query.code_focused_query.matches : {
+      score = match.score
+      type = match.metadata.type
+      preview = substr(match.metadata.text, 0, 100)
+    }
+  ]
+}
+
+output "weighted_results" {
+  value = [
+    for result in local.sorted_results : {
+      adjusted_score = result.score
+      priority = result.priority
+      type = result.type
+      preview = substr(result.text, 0, 100)
+    }
+  ]
+}
+
+output "best_practices_answer" {
+  value = resource.naga_completion.analysis.response
+}
+
+output "context_ranking_explanation" {
+  value = <<-EOT
+    This experiment demonstrates a dual (actually triple) RAG strategy:
+    
+    1. **Code Namespace** (weight: 1.5, priority: high)
+       - Contains actual source code
+       - Highest relevance for implementation questions
+       - Ensures code standards are followed
+    
+    2. **Design Namespace** (weight: 1.0, priority: medium)
+       - Contains general documentation
+       - Provides context and rationale
+       - Lower priority to avoid diluting code focus
+    
+    3. **Standards Namespace** (weight: 2.0, priority: critical)
+       - Contains architecture patterns and standards
+       - Highest weight to ensure compliance
+       - Always consulted first for best practices
+    
+    Benefits:
+    - Maintains focus on actual code implementation
+    - Prevents design docs from overwhelming code context
+    - Ensures architectural standards are always prioritized
+    - Allows flexible querying (single namespace or weighted multi-namespace)
+    - Clear separation of concerns in the knowledge base
+    
+    Query Strategy:
+    - For "how is X implemented?" → Query code namespace directly
+    - For "what are best practices?" → Query all with priority weighting
+    - For "why was X designed this way?" → Query design + standards
+  EOT
+}

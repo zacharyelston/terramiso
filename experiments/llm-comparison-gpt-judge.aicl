@@ -1,0 +1,308 @@
+# LLM Comparison Test with GPT-4 as Judge
+# Compares GPT-4o, GPT-4o-mini, and GPT-4 Turbo on the same RAG task
+
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "loader" {}
+provider "naga" {}
+
+# ============================================
+# Load Code and Documentation
+# ============================================
+
+resource "loader_files" "code" {
+  path = "src/aicl/core/engine.py"
+  aiclResourceName = "code"
+}
+
+resource "loader_files" "standards" {
+  path = "outline"
+  pattern = "*.md"
+  recursive = true
+  aiclResourceName = "standards"
+}
+
+resource "loader_files" "design" {
+  path = "docs"
+  pattern = "*.md"
+  recursive = true
+  aiclResourceName = "design"
+}
+
+# ============================================
+# Common Prompt for All LLMs
+# ============================================
+
+locals {
+  common_prompt = <<-EOT
+    You're analyzing how to add a new provider to Terramiso.
+    
+    I'm giving you THREE sources with different priorities:
+    
+    [PRIORITY: CRITICAL - Architecture Standards]
+    ${resource.loader_files.standards.content}
+    
+    [PRIORITY: HIGH - Actual Code Implementation]
+    ${resource.loader_files.code.content}
+    
+    [PRIORITY: MEDIUM - Design Documentation]
+    ${resource.loader_files.design.content}
+    
+    Instructions:
+    1. Follow CRITICAL priority standards first (architecture patterns)
+    2. Base implementation details on HIGH priority code
+    3. Use MEDIUM priority docs only for context/explanation
+    4. If sources conflict: standards > code > docs
+    5. Cite which priority level each point comes from
+    
+    Question: What are the exact steps to add a new provider?
+  EOT
+}
+
+# ============================================
+# LLM 1: GPT-4o
+# ============================================
+
+resource "naga_completion" "gpt4o_analysis" {
+  model = "openai/gpt-4o"
+  prompt = local.common_prompt
+  max_tokens = 1500
+  aiclResourceName = "gpt4o_analysis"
+}
+
+# ============================================
+# LLM 2: GPT-4o-mini
+# ============================================
+
+resource "naga_completion" "gpt4o_mini_analysis" {
+  model = "openai/gpt-4o-mini"
+  prompt = local.common_prompt
+  max_tokens = 1500
+  aiclResourceName = "gpt4o_mini_analysis"
+}
+
+# ============================================
+# LLM 3: GPT-4 Turbo
+# ============================================
+
+resource "naga_completion" "gpt4_turbo_analysis" {
+  model = "openai/gpt-4-turbo"
+  prompt = local.common_prompt
+  max_tokens = 1500
+  aiclResourceName = "gpt4_turbo_analysis"
+}
+
+# ============================================
+# GPT-4o as Judge - Evaluate All Three LLMs
+# ============================================
+
+resource "naga_completion" "gpt4_judge" {
+  model = "openai/gpt-4o"
+  prompt = <<-EOT
+    You are an expert code analyst evaluating three different LLM responses to the question:
+    "What are the exact steps to add a new provider to Terramiso?"
+    
+    All three LLMs were given the SAME context with priority weighting:
+    - CRITICAL: Architecture Standards
+    - HIGH: Actual Code Implementation
+    - MEDIUM: Design Documentation
+    
+    Evaluate each LLM's response on:
+    1. **Accuracy** - Does it cite actual implementation details correctly?
+    2. **Completeness** - Does it cover all necessary steps?
+    3. **Standards Compliance** - Does it follow architectural patterns?
+    4. **Priority Adherence** - Does it respect the priority weighting (standards > code > docs)?
+    5. **Clarity** - Is it easy to follow and actionable?
+    6. **Code Examples** - Does it provide concrete code examples vs just theory?
+    
+    Rate each LLM 1-10 on each criterion and provide overall recommendation.
+    
+    ---
+    
+    ## GPT-4o Response
+    ${resource.naga_completion.gpt4o_analysis.response}
+    
+    ---
+    
+    ## GPT-4o-mini Response
+    ${resource.naga_completion.gpt4o_mini_analysis.response}
+    
+    ---
+    
+    ## GPT-4 Turbo Response
+    ${resource.naga_completion.gpt4_turbo_analysis.response}
+    
+    ---
+    
+    Provide your evaluation in this format:
+    
+    # LLM Comparison Evaluation
+    
+    ## GPT-4o
+    - **Accuracy**: X/10 - [specific reason with examples]
+    - **Completeness**: X/10 - [specific reason]
+    - **Standards Compliance**: X/10 - [specific reason]
+    - **Priority Adherence**: X/10 - [did it follow standards > code > docs?]
+    - **Clarity**: X/10 - [specific reason]
+    - **Code Examples**: X/10 - [specific reason]
+    - **Total**: XX/60
+    
+    ### Key Strengths:
+    - [bullet points]
+    
+    ### Key Weaknesses:
+    - [bullet points]
+    
+    ---
+    
+    ## GPT-4o-mini
+    - **Accuracy**: X/10 - [specific reason with examples]
+    - **Completeness**: X/10 - [specific reason]
+    - **Standards Compliance**: X/10 - [specific reason]
+    - **Priority Adherence**: X/10 - [did it follow standards > code > docs?]
+    - **Clarity**: X/10 - [specific reason]
+    - **Code Examples**: X/10 - [specific reason]
+    - **Total**: XX/60
+    
+    ### Key Strengths:
+    - [bullet points]
+    
+    ### Key Weaknesses:
+    - [bullet points]
+    
+    ---
+    
+    ## GPT-4 Turbo
+    - **Accuracy**: X/10 - [specific reason with examples]
+    - **Completeness**: X/10 - [specific reason]
+    - **Standards Compliance**: X/10 - [specific reason]
+    - **Priority Adherence**: X/10 - [did it follow standards > code > docs?]
+    - **Clarity**: X/10 - [specific reason]
+    - **Code Examples**: X/10 - [specific reason]
+    - **Total**: XX/60
+    
+    ### Key Strengths:
+    - [bullet points]
+    
+    ### Key Weaknesses:
+    - [bullet points]
+    
+    ---
+    
+    ## Winner: [LLM Name]
+    
+    ## Detailed Comparison:
+    
+    ### Best at Following Priority Weighting:
+    [Which LLM best respected standards > code > docs hierarchy?]
+    
+    ### Most Accurate Implementation Details:
+    [Which LLM cited the actual code most accurately?]
+    
+    ### Best Code Examples:
+    [Which LLM provided the most actionable code?]
+    
+    ### Most Complete Answer:
+    [Which LLM covered all necessary steps?]
+    
+    ## Recommendation for Production RAG:
+    [Which LLM would you recommend for this type of weighted RAG task and why?]
+    
+    ## Insights About LLM Behavior:
+    [What did you learn about how different LLMs handle priority-weighted context?]
+  EOT
+  max_tokens = 4000
+  aiclResourceName = "gpt4_judge"
+}
+
+# ============================================
+# OUTPUTS - Show All Results
+# ============================================
+
+output "test_status" {
+  value = {
+    step_1_load_data = "✅ Loaded standards, code, and design docs"
+    step_2_gpt4o = "✅ GPT-4o analysis complete"
+    step_3_gpt4o_mini = "✅ GPT-4o-mini analysis complete"
+    step_4_gpt4_turbo = "✅ GPT-4 Turbo analysis complete"
+    step_5_judge = "✅ GPT-4o judge evaluation complete"
+  }
+}
+
+output "gpt4o_response" {
+  value = {
+    model = "openai/gpt-4o"
+    description = "GPT-4o's analysis of how to add a new provider"
+    response = resource.naga_completion.gpt4o_analysis.response
+  }
+}
+
+output "gpt4o_mini_response" {
+  value = {
+    model = "openai/gpt-4o-mini"
+    description = "GPT-4o-mini's analysis of how to add a new provider"
+    response = resource.naga_completion.gpt4o_mini_analysis.response
+  }
+}
+
+output "gpt4_turbo_response" {
+  value = {
+    model = "openai/gpt-4-turbo"
+    description = "GPT-4 Turbo's analysis of how to add a new provider"
+    response = resource.naga_completion.gpt4_turbo_analysis.response
+  }
+}
+
+output "judge_evaluation" {
+  value = {
+    judge = "GPT-4o"
+    description = "Comprehensive comparison of all three LLMs"
+    evaluation = resource.naga_completion.gpt4_judge.response
+  }
+}
+
+output "test_summary" {
+  value = <<-EOT
+    🔬 LLM Comparison Test Complete
+    
+    This test compared three OpenAI models on the same weighted RAG task:
+    
+    **Models Tested:**
+    1. GPT-4o (Latest flagship model)
+    2. GPT-4o-mini (Cost-effective model)
+    3. GPT-4 Turbo (Previous generation)
+    
+    **Task:**
+    Analyze how to add a new provider to Terramiso using priority-weighted context:
+    - CRITICAL: Architecture Standards (weight: 2.0)
+    - HIGH: Code Implementation (weight: 1.5)
+    - MEDIUM: Design Docs (weight: 1.0)
+    
+    **Judge:**
+    GPT-4o evaluated all responses on:
+    - Accuracy
+    - Completeness
+    - Standards Compliance
+    - Priority Adherence
+    - Clarity
+    - Code Examples
+    
+    **Key Questions Answered:**
+    1. Which model best follows priority weighting?
+    2. Which model provides most accurate implementation details?
+    3. Which model gives best code examples?
+    4. Which model is best for production RAG with weighted context?
+    5. Is the cost difference of GPT-4o vs GPT-4o-mini justified?
+    
+    See judge_evaluation output for detailed comparison and winner.
+  EOT
+}

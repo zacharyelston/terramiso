@@ -54,7 +54,6 @@ class AICLEngine:
         self.parsed_config = self._parse_config()
         self.next_port = 50051
 
-
     def _parse_config(self):
         parser = HCLParser(self.config_path)
         return parser.parse()
@@ -114,16 +113,26 @@ class AICLEngine:
                 env_vars['PORT'] = str(port)
 
                 # Start the provider as a subprocess
+                print(f"Starting provider with PYTHONPATH: {env_vars.get('PYTHONPATH', 'NOT SET')}")
+                print(f"Server script: {server_script}")
+                # Don't redirect stdout/stderr so we can see debug messages
                 process = subprocess.Popen(
                     [sys.executable, str(server_script)],
                     env=env_vars,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
                     text=True
                 )
 
                 # Wait for the provider to start
                 time.sleep(2)
+                
+                # Check if process is still running
+                if process.poll() is not None:
+                    # Process died, get the error
+                    stdout, stderr = process.communicate()
+                    print(f"Provider process died immediately!")
+                    print(f"STDOUT: {stdout}")
+                    print(f"STDERR: {stderr}")
+                    raise RuntimeError(f"Provider {name} failed to start: {stderr}")
 
                 # Connect to the provider
                 print(f"Connecting to provider on 127.0.0.1:{port}")
@@ -267,10 +276,110 @@ class AICLEngine:
             container.stop()
         self.provider_containers = {}
         print("Destroy complete.")
+    
+    def _print_outputs(self):
+        """Print outputs to console and write to results file"""
+        from aicl.evaluator import HCLEvaluator
+        
+        outputs = self.parsed_config.get('output', [])
+        if not outputs:
+            return
+        
+        print("\n" + "="*80)
+        print("EXPERIMENT OUTPUTS")
+        print("="*80)
+        
+        # Collect all outputs
+        results = {}
+        evaluator = HCLEvaluator(self.state_manager)
+        context = evaluator.build_context()
+        
+        for output_config in outputs:
+            for output_name, output_def in output_config.items():
+                value = output_def.get('value', '')
+                
+                # Resolve the output value
+                try:
+                    resolved_value = evaluator.resolve_value(value, context)
+                    results[output_name] = resolved_value
+                    
+                    # Print to console (truncated for readability)
+                    print(f"\n{'─'*80}")
+                    print(f"OUTPUT: {output_name}")
+                    print(f"{'─'*80}")
+                    
+                    if isinstance(resolved_value, dict):
+                        import json
+                        output_str = json.dumps(resolved_value, indent=2)
+                        # Truncate long outputs in console
+                        if len(output_str) > 500:
+                            print(output_str[:500] + f"\n... (truncated, see experiment_results.md for full output)")
+                        else:
+                            print(output_str)
+                    else:
+                        output_str = str(resolved_value)
+                        if len(output_str) > 500:
+                            print(output_str[:500] + f"\n... (truncated, see experiment_results.md for full output)")
+                        else:
+                            print(output_str)
+                        
+                except Exception as e:
+                    print(f"\n{'─'*80}")
+                    print(f"OUTPUT: {output_name} (ERROR)")
+                    print(f"{'─'*80}")
+                    print(f"Error resolving output: {e}")
+                    results[output_name] = f"ERROR: {e}"
+        
+        print("\n" + "="*80)
+        
+        # Write results to file
+        self._write_results_file(results)
+    
+    def _write_results_file(self, results):
+        """Write a summary results file"""
+        import json
+        from datetime import datetime
+        
+        results_file = self.config_path.parent / "experiment_results.md"
+        
+        with open(results_file, 'w') as f:
+            f.write(f"# Experiment Results\n\n")
+            f.write(f"**Experiment:** {self.config_path.name}\n")
+            f.write(f"**Timestamp:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+            f.write(f"**Status:** ✅ Complete\n\n")
+            f.write(f"---\n\n")
+            
+            # Write each output
+            for output_name, output_value in results.items():
+                f.write(f"## {output_name}\n\n")
+                
+                if isinstance(output_value, dict):
+                    # Pretty print dict
+                    if 'description' in output_value:
+                        f.write(f"**Description:** {output_value['description']}\n\n")
+                    
+                    for key, value in output_value.items():
+                        if key == 'description':
+                            continue
+                        f.write(f"### {key}\n\n")
+                        if isinstance(value, str) and len(value) > 200:
+                            f.write(f"```\n{value}\n```\n\n")
+                        else:
+                            f.write(f"{value}\n\n")
+                elif isinstance(output_value, str) and len(output_value) > 200:
+                    f.write(f"```\n{output_value}\n```\n\n")
+                else:
+                    f.write(f"{output_value}\n\n")
+                
+                f.write(f"---\n\n")
+        
+        print(f"\n📄 Results written to: {results_file}")
 
     def run(self):
         try:
             self.apply()
+            # Print outputs BEFORE destroying (so state is still available)
+            self._print_outputs()
         finally:
             self.destroy()
 

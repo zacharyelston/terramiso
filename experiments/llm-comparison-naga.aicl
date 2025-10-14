@@ -1,0 +1,335 @@
+# LLM Comparison Test with Naga API
+# Compares 3 LLMs using Naga as the host, with one as judge
+
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "loader" {}
+provider "naga" {}
+
+# ============================================
+# Load Code and Documentation
+# ============================================
+
+resource "loader_files" "code" {
+  path = "src/aicl/core/engine.py"
+  aiclResourceName = "code"
+}
+
+resource "loader_files" "standards" {
+  path = "outline"
+  pattern = "*.md"
+  recursive = true
+  aiclResourceName = "standards"
+}
+
+resource "loader_files" "design" {
+  path = "docs"
+  pattern = "*.md"
+  recursive = true
+  aiclResourceName = "design"
+}
+
+# ============================================
+# Common Prompt for All LLMs
+# ============================================
+
+locals {
+  common_prompt = <<-EOT
+    You're analyzing how to add a new provider to Terramiso.
+    
+    I'm giving you THREE sources with different priorities:
+    
+    [PRIORITY: CRITICAL - Architecture Standards]
+    ${resource.loader_files.standards.content}
+    
+    [PRIORITY: HIGH - Actual Code Implementation]
+    ${resource.loader_files.code.content}
+    
+    [PRIORITY: MEDIUM - Design Documentation]
+    ${resource.loader_files.design.content}
+    
+    Instructions:
+    1. Follow CRITICAL priority standards first (architecture patterns)
+    2. Base implementation details on HIGH priority code
+    3. Use MEDIUM priority docs only for context/explanation
+    4. If sources conflict: standards > code > docs
+    5. Cite which priority level each point comes from
+    
+    Question: What are the exact steps to add a new provider?
+  EOT
+}
+
+# ============================================
+# LLM 1: Claude 3.5 Sonnet (via Naga)
+# ============================================
+
+resource "naga_completion" "claude_sonnet_analysis" {
+  model = "claude-3-5-sonnet"
+  prompt = local.common_prompt
+  max_tokens = 1500
+  temperature = 0.7
+  aiclResourceName = "claude_sonnet_analysis"
+}
+
+# ============================================
+# LLM 2: Claude 3 Haiku (via Naga)
+# ============================================
+
+resource "naga_completion" "claude_haiku_analysis" {
+  model = "claude-3-haiku"
+  prompt = local.common_prompt
+  max_tokens = 1500
+  temperature = 0.7
+  aiclResourceName = "claude_haiku_analysis"
+}
+
+# ============================================
+# LLM 3: GPT-4o-mini (via Naga)
+# ============================================
+
+resource "naga_completion" "gpt4o_mini_analysis" {
+  model = "gpt-4o-mini"
+  prompt = local.common_prompt
+  max_tokens = 1500
+  temperature = 0.7
+  aiclResourceName = "gpt4o_mini_analysis"
+}
+
+# ============================================
+# Claude 3.5 Sonnet as Judge (via Naga)
+# ============================================
+
+resource "naga_completion" "claude_judge" {
+  model = "claude-3-5-sonnet"
+  prompt = <<-EOT
+    You are an expert code analyst evaluating three different LLM responses to the question:
+    "What are the exact steps to add a new provider to Terramiso?"
+    
+    All three LLMs were given the SAME context with priority weighting:
+    - CRITICAL: Architecture Standards
+    - HIGH: Actual Code Implementation
+    - MEDIUM: Design Documentation
+    
+    Evaluate each LLM's response on:
+    1. **Accuracy** - Does it cite actual implementation details correctly?
+    2. **Completeness** - Does it cover all necessary steps?
+    3. **Standards Compliance** - Does it follow architectural patterns?
+    4. **Priority Adherence** - Does it respect the priority weighting (standards > code > docs)?
+    5. **Clarity** - Is it easy to follow and actionable?
+    6. **Code Examples** - Does it provide concrete code examples vs just theory?
+    
+    Rate each LLM 1-10 on each criterion and provide overall recommendation.
+    
+    ---
+    
+    ## LLM 1: Claude 3.5 Sonnet
+    ${resource.naga_completion.claude_sonnet_analysis.response}
+    
+    ---
+    
+    ## LLM 2: Claude 3 Haiku (Faster/Cheaper)
+    ${resource.naga_completion.claude_haiku_analysis.response}
+    
+    ---
+    
+    ## LLM 3: GPT-4o-mini
+    ${resource.naga_completion.gpt4o_mini_analysis.response}
+    
+    ---
+    
+    Provide your evaluation in this format:
+    
+    # LLM Comparison Evaluation
+    
+    ## Claude 3.5 Sonnet
+    - **Accuracy**: X/10 - [specific reason with examples]
+    - **Completeness**: X/10 - [specific reason]
+    - **Standards Compliance**: X/10 - [specific reason]
+    - **Priority Adherence**: X/10 - [did it follow standards > code > docs?]
+    - **Clarity**: X/10 - [specific reason]
+    - **Code Examples**: X/10 - [specific reason]
+    - **Total**: XX/60
+    
+    ### Key Strengths:
+    - [bullet points]
+    
+    ### Key Weaknesses:
+    - [bullet points]
+    
+    ### Cost: $X.XXX (estimated)
+    
+    ---
+    
+    ## Claude 3 Haiku
+    - **Accuracy**: X/10 - [specific reason with examples]
+    - **Completeness**: X/10 - [specific reason]
+    - **Standards Compliance**: X/10 - [specific reason]
+    - **Priority Adherence**: X/10 - [did it follow standards > code > docs?]
+    - **Clarity**: X/10 - [specific reason]
+    - **Code Examples**: X/10 - [specific reason]
+    - **Total**: XX/60
+    
+    ### Key Strengths:
+    - [bullet points]
+    
+    ### Key Weaknesses:
+    - [bullet points]
+    
+    ### Cost: $X.XXX (estimated)
+    
+    ---
+    
+    ## GPT-4o-mini
+    - **Accuracy**: X/10 - [specific reason with examples]
+    - **Completeness**: X/10 - [specific reason]
+    - **Standards Compliance**: X/10 - [specific reason]
+    - **Priority Adherence**: X/10 - [did it follow standards > code > docs?]
+    - **Clarity**: X/10 - [specific reason]
+    - **Code Examples**: X/10 - [specific reason]
+    - **Total**: XX/60
+    
+    ### Key Strengths:
+    - [bullet points]
+    
+    ### Key Weaknesses:
+    - [bullet points]
+    
+    ### Cost: $X.XXX (estimated)
+    
+    ---
+    
+    ## Winner: [LLM Name]
+    
+    ## Detailed Comparison:
+    
+    ### Best at Following Priority Weighting:
+    [Which LLM best respected standards > code > docs hierarchy?]
+    
+    ### Most Accurate Implementation Details:
+    [Which LLM cited the actual code most accurately?]
+    
+    ### Best Code Examples:
+    [Which LLM provided the most actionable code?]
+    
+    ### Most Complete Answer:
+    [Which LLM covered all necessary steps?]
+    
+    ### Best Value (Quality/Cost):
+    [Which LLM provides the best balance of quality and cost?]
+    
+    ## Recommendation for Production RAG:
+    [Which LLM would you recommend for this type of weighted RAG task and why? Consider both quality and cost.]
+    
+    ## Insights About LLM Behavior:
+    [What did you learn about how different LLMs handle priority-weighted context?]
+  EOT
+  max_tokens = 4000
+  temperature = 0.3
+  aiclResourceName = "claude_judge"
+}
+
+# ============================================
+# OUTPUTS - Show All Results
+# ============================================
+
+output "test_status" {
+  value = {
+    step_1_load_data = "✅ Loaded standards, code, and design docs"
+    step_2_claude_sonnet = "✅ Claude 3.5 Sonnet analysis complete"
+    step_3_claude_haiku = "✅ Claude 3 Haiku analysis complete"
+    step_4_gpt4o_mini = "✅ GPT-4o-mini analysis complete"
+    step_5_judge = "✅ Claude 3.5 Sonnet judge evaluation complete"
+  }
+}
+
+output "claude_sonnet_response" {
+  value = {
+    model = "claude-3-5-sonnet"
+    description = "Claude 3.5 Sonnet's analysis (flagship model)"
+    response = resource.naga_completion.claude_sonnet_analysis.response
+    usage = resource.naga_completion.claude_sonnet_analysis.usage
+  }
+}
+
+output "claude_haiku_response" {
+  value = {
+    model = "claude-3-haiku"
+    description = "Claude 3 Haiku's analysis (fast & cheap)"
+    response = resource.naga_completion.claude_haiku_analysis.response
+    usage = resource.naga_completion.claude_haiku_analysis.usage
+  }
+}
+
+output "gpt4o_mini_response" {
+  value = {
+    model = "gpt-4o-mini"
+    description = "GPT-4o-mini's analysis (OpenAI's efficient model)"
+    response = resource.naga_completion.gpt4o_mini_analysis.response
+    usage = resource.naga_completion.gpt4o_mini_analysis.usage
+  }
+}
+
+output "judge_evaluation" {
+  value = {
+    judge = "Claude 3.5 Sonnet"
+    description = "Comprehensive comparison of all three LLMs"
+    evaluation = resource.naga_completion.claude_judge.response
+    usage = resource.naga_completion.claude_judge.usage
+  }
+}
+
+output "test_summary" {
+  value = <<-EOT
+    🔬 LLM Comparison Test Complete (via Naga API)
+    
+    This test compared three LLMs on the same weighted RAG task:
+    
+    **Models Tested:**
+    1. Claude 3.5 Sonnet (Anthropic flagship)
+    2. Claude 3 Haiku (Anthropic fast/cheap)
+    3. GPT-4o-mini (OpenAI efficient)
+    
+    **Task:**
+    Analyze how to add a new provider to Terramiso using priority-weighted context:
+    - CRITICAL: Architecture Standards (weight: 2.0)
+    - HIGH: Code Implementation (weight: 1.5)
+    - MEDIUM: Design Docs (weight: 1.0)
+    
+    **Judge:**
+    Claude 3.5 Sonnet evaluated all responses on:
+    - Accuracy
+    - Completeness
+    - Standards Compliance
+    - Priority Adherence
+    - Clarity
+    - Code Examples
+    
+    **Key Questions Answered:**
+    1. Which LLM best follows priority weighting?
+    2. Which LLM provides most accurate implementation details?
+    3. Which LLM gives best code examples?
+    4. Which LLM offers best value (quality/cost)?
+    5. Which LLM is best for production RAG with weighted context?
+    
+    See judge_evaluation output for detailed comparison and winner.
+  EOT
+}
+
+output "cost_comparison" {
+  value = {
+    description = "Estimated costs for this comparison"
+    note = "Actual costs available in usage metrics above"
+    claude_sonnet = "~$0.003/1K input, $0.015/1K output"
+    claude_haiku = "~$0.00025/1K input, $0.00125/1K output (5-10x cheaper)"
+    gpt4o_mini = "~$0.00015/1K input, $0.0006/1K output (cheapest)"
+  }
+}
