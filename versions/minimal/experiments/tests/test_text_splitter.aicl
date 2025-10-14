@@ -1,0 +1,14 @@
+terraform {
+  required_providers {
+    splitter = { source = "aicl/text_splitter" }
+  }
+}
+
+provider "splitter" {}
+
+resource "splitter_text" "test_chunks" {
+  text = "This is a baseline test for the text splitter provider."
+  chunk_size = 50
+  chunk_overlap = 10
+  aiclResourceName = "test_chunks"
+}

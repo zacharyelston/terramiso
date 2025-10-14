@@ -1,0 +1,25 @@
+# Basic Test - Verify Terramiso is Working
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+  }
+}
+
+provider "loader" {}
+
+# Load the README file
+resource "loader_files" "readme" {
+  path = "README.md"
+  aiclResourceName = "readme"
+}
+
+# Output success message
+output "status" {
+  value = "✅ Terramiso is working! Successfully loaded README.md"
+}
+
+output "file_size" {
+  value = "File size: ${length(resource.loader_files.readme.content)} bytes"
+}

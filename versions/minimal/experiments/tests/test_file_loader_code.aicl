@@ -1,0 +1,14 @@
+terraform {
+  required_providers {
+    loader = { source = "aicl/file_loader" }
+  }
+}
+
+provider "loader" {}
+
+resource "loader_files" "test_code" {
+  path = "./src"
+  glob = "*.py"
+  max_files = 3
+  aiclResourceName = "test_code"
+}

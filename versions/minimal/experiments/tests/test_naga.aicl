@@ -1,0 +1,15 @@
+terraform {
+  required_providers {
+    naga = { source = "aicl/naga" }
+  }
+}
+
+provider "naga" {}
+
+resource "naga_completion" "test_naga" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = "Respond with exactly: 'Naga OK'"
+  max_tokens = 10
+  temperature = 0.0
+  aiclResourceName = "test_naga"
+}
