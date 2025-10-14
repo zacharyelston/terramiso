@@ -1,0 +1,34 @@
+# Hello World - Simple Terramiso Test
+# This experiment verifies that Terramiso is working correctly
+# It only uses the file_loader provider (no API keys required)
+
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+  }
+}
+
+provider "loader" {
+  # File loader provider - no configuration needed
+}
+
+# Load the README file
+resource "loader_files" "readme" {
+  path = "README.md"
+  aiclResourceName = "readme"
+}
+
+# Output success message
+output "status" {
+  value = "✅ Terramiso is working! Successfully loaded README.md"
+}
+
+output "file_size" {
+  value = "File size: ${length(resource.loader_files.readme.content)} bytes"
+}
+
+output "first_line" {
+  value = "First line: ${substr(resource.loader_files.readme.content, 0, 50)}..."
+}

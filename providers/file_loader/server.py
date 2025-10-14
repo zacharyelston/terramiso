@@ -24,16 +24,39 @@ class FileLoaderProvider(provider_pb2_grpc.ProviderServicer):
 
         documents = []
         try:
-            for file_path in Path(path).rglob(glob):
-                if file_path.is_file():
-                    with open(file_path, 'r', encoding='utf-8') as f:
-                        content = f.read()
-                    documents.append({
-                        'path': str(file_path),
-                        'content': content
-                    })
+            path_obj = Path(path)
+            
+            # Handle single file
+            if path_obj.is_file():
+                with open(path_obj, 'r', encoding='utf-8') as f:
+                    content = f.read()
+                documents.append({
+                    'path': str(path_obj),
+                    'content': content
+                })
+            # Handle directory
+            elif path_obj.is_dir():
+                for file_path in path_obj.rglob(glob):
+                    if file_path.is_file():
+                        with open(file_path, 'r', encoding='utf-8') as f:
+                            content = f.read()
+                        documents.append({
+                            'path': str(file_path),
+                            'content': content
+                        })
+            else:
+                raise FileNotFoundError(f"Path not found: {path}")
 
-            output_attributes = {'documents': documents}
+            # Provide a 'content' convenience field (concatenated content of all documents)
+            content = '\n\n'.join([doc['content'] for doc in documents])
+            
+            output_attributes = {
+                'documents': documents,
+                'content': content,  # Convenience field for single-file or concatenated access
+                # Preserve metadata from config
+                'aiclResourceName': config.get('aiclResourceName', ''),
+                'aiclResourceType': config.get('aiclResourceType', '')
+            }
             output_struct = Struct()
             ParseDict(output_attributes, output_struct)
 

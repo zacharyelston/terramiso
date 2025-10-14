@@ -1,0 +1,174 @@
+services:
+  # Main AICL Engine
+  terramiso:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: terramiso:latest
+    container_name: terramiso-engine
+    env_file:
+      - .env
+    environment:
+      # Use Docker mode (not subprocess mode)
+      - AICL_SUBPROCESS_MODE=false
+    volumes:
+      # Mount experiments directory for user's custom experiments
+      - ./experiments:/app/experiments
+      # Mount versions directory for example experiments
+      - ./versions:/app/versions
+      # Mount state directory for persistence
+      - ./terraform.tfstate.d:/app/terraform.tfstate.d
+      # Mount results directory for outputs
+      - ./results:/app/results
+    networks:
+      - terramiso-network
+    depends_on:
+      - provider-file-loader
+      - provider-naga
+      - provider-pinecone
+      - provider-text-splitter
+    # Default: run a simple test
+    command: python3 run.py versions/minimal/test_simple.aicl
+
+  # Provider: File Loader (file system operations)
+  provider-file-loader:
+    build:
+      context: .
+      dockerfile: providers/file_loader/Dockerfile
+    image: terramiso-file-loader:latest
+    container_name: provider-file-loader
+    networks:
+      - terramiso-network
+    ports:
+      - "50056:50051"  # Expose for debugging (optional)
+
+  # Provider: Naga (Universal LLM)
+  provider-naga:
+    build:
+      context: .
+      dockerfile: providers/naga/Dockerfile
+    image: terramiso-naga:latest
+    container_name: provider-naga
+    env_file:
+      - .env
+    environment:
+      - NAGA_API_KEY=${NAGA_API_KEY}
+      - NAGA_BASE_URL=${NAGA_BASE_URL:-}
+    networks:
+      - terramiso-network
+    ports:
+      - "50052:50051"
+
+  # Provider: Pinecone (Vector Database)
+  provider-pinecone:
+    build:
+      context: .
+      dockerfile: providers/pinecone/Dockerfile
+    image: terramiso-pinecone:latest
+    container_name: provider-pinecone
+    env_file:
+      - .env
+    environment:
+      - PINECONE_API_KEY=${PINECONE_API_KEY}
+      - PINECONE_HOST_URL=${PINECONE_HOST_URL}
+    networks:
+      - terramiso-network
+    ports:
+      - "50054:50051"
+
+  # Provider: Text Splitter (Text processing)
+  provider-text-splitter:
+    build:
+      context: .
+      dockerfile: providers/text_splitter/Dockerfile
+    image: terramiso-text-splitter:latest
+    container_name: provider-text-splitter
+    networks:
+      - terramiso-network
+    ports:
+      - "50057:50051"
+
+  # Provider: OpenRouter (Multi-model LLM access)
+  provider-openrouter:
+    build:
+      context: .
+      dockerfile: providers/openrouter/Dockerfile
+    image: terramiso-openrouter:latest
+    container_name: provider-openrouter
+    env_file:
+      - .env
+    environment:
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+    networks:
+      - terramiso-network
+    ports:
+      - "50055:50051"
+    profiles:
+      - full  # Only start with --profile full
+
+  # Provider: Command Assertion (Shell commands)
+  provider-command-assertion:
+    build:
+      context: .
+      dockerfile: providers/command_assertion/Dockerfile
+    image: terramiso-command-assertion:latest
+    container_name: provider-command-assertion
+    networks:
+      - terramiso-network
+    ports:
+      - "50058:50051"
+    profiles:
+      - full
+
+  # Test service - runs a simple test experiment
+  terramiso-test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: terramiso:latest
+    container_name: terramiso-test
+    env_file:
+      - .env
+    environment:
+      - AICL_SUBPROCESS_MODE=false
+    volumes:
+      - ./experiments:/app/experiments
+      - ./versions:/app/versions
+    networks:
+      - terramiso-network
+    depends_on:
+      - provider-file-loader
+    command: python3 run.py experiments/hello-world.aicl
+    profiles:
+      - test
+
+  # Interactive shell for debugging
+  terramiso-shell:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: terramiso:latest
+    container_name: terramiso-shell
+    env_file:
+      - .env
+    environment:
+      - AICL_SUBPROCESS_MODE=false
+    volumes:
+      - .:/app
+    networks:
+      - terramiso-network
+    command: /bin/bash
+    stdin_open: true
+    tty: true
+    profiles:
+      - debug
+
+networks:
+  terramiso-network:
+    driver: bridge
+    name: terramiso-network
+
+volumes:
+  # Optional: named volumes for persistence
+  terramiso-state:
+    driver: local

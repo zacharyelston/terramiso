@@ -1,6 +1,6 @@
 # Self-Healing RAG Experiments
 
-Using tofu-aicl-core to test and heal itself using RAG + LLM judging.
+Using terramiso to test and heal itself using RAG + LLM judging.
 
 ---
 
@@ -30,7 +30,7 @@ Using tofu-aicl-core to test and heal itself using RAG + LLM judging.
 ### Run in Docker
 
 ```bash
-cd /Users/zacelston/code/tofu-aicl-core
+cd terramiso
 
 # Run self-healing test
 docker-compose run --rm tofu-aicl-test \

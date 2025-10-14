@@ -15,12 +15,15 @@
 - **State Manager** - Persistent state tracking
 - **Provider System** - gRPC provider architecture
 
-### ✅ Essential Providers
+### ✅ Essential Providers (9 total)
 - `file_loader` - File system operations
 - `command_assertion` - Shell command execution
 - `text_splitter` - Text chunking
-- `openai` - OpenAI embeddings and completions
+- `openai` - OpenAI embeddings
+- `azure_openai` - Azure OpenAI embeddings
 - `openrouter` - Multi-model LLM access
+- `naga` - Universal LLM provider (multi-backend)
+- `ragie` - RAG engine integration
 - `pinecone` - Vector database operations
 
 ### ✅ Complete Documentation

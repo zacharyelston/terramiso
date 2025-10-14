@@ -31,8 +31,11 @@ terramiso/
 ├── providers/         # Provider implementations
 │   ├── file_loader/   # File system operations
 │   ├── command_assertion/ # Shell commands
-│   ├── openai/        # OpenAI integration
-│   ├── openrouter/    # OpenRouter integration
+│   ├── openai/        # OpenAI embeddings
+│   ├── azure_openai/  # Azure OpenAI embeddings
+│   ├── openrouter/    # Multi-model LLM access
+│   ├── naga/          # Universal LLM provider
+│   ├── ragie/         # RAG engine integration
 │   ├── pinecone/      # Vector database
 │   └── text_splitter/ # Text processing
 ├── proto/             # gRPC protocol definitions
@@ -157,8 +160,11 @@ output "result" {
 | `file_loader` | File system operations | `loader_files` |
 | `command_assertion` | Shell command execution | `command_exec` |
 | `text_splitter` | Text chunking | `splitter_text` |
-| `openai` | OpenAI API | `embedding`, `completion` |
-| `openrouter` | OpenRouter API | `chat`, `completion` |
+| `openai` | OpenAI embeddings | `embedding` |
+| `azure_openai` | Azure OpenAI embeddings | `embedding` |
+| `openrouter` | Multi-model LLM access | `chat`, `completion` |
+| `naga` | Universal LLM provider | `completion`, `embedding` |
+| `ragie` | RAG engine integration | `document`, `query` |
 | `pinecone` | Vector database | `pinecone_upsert`, `pinecone_query` |
 
 ---

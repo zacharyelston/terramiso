@@ -13,17 +13,21 @@ class Executor:
 
         # Map resource types to provider names
         self.resource_to_provider = {
-            'file_loader': 'file_loader',
+            'loader_files': 'loader',
             'text_splitter': 'text_splitter',
             'embedding': 'openai',
             'azure_openai_embedding': 'azure_openai',
             'chat': 'openrouter',
+            'naga_completion': 'naga',
             'upsert': 'pinecone',
             'query': 'pinecone',
         }
 
     def execute_node(self, node_id, resource_map):
         res_type, res_name, config_attrs = resource_map[node_id]
+        
+        # Progress logging
+        print(f"🔄 Executing: {res_name} ({res_type})")
 
         # Map resource type to provider name
         provider_name = self.resource_to_provider.get(res_type)
@@ -35,16 +39,17 @@ class Executor:
         if not provider:
             raise Exception(f"Provider '{provider_name}' not found for resource '{res_name}'")
 
+        # Add resource metadata BEFORE resolving so it's available in the config
+        # Use camelCase to avoid Protobuf field name transformation issues
+        config_attrs_with_metadata = {**config_attrs}
+        config_attrs_with_metadata['aiclResourceName'] = res_name
+        config_attrs_with_metadata['aiclResourceType'] = res_type
+
         # Build evaluation context from current state
         context = self.evaluator.build_context()
 
         # Resolve all interpolations in config
-        resolved_config = self.evaluator.resolve_config(config_attrs, context)
-
-        # Add resource metadata for provider to use in ID generation
-        # Use camelCase to avoid Protobuf field name transformation issues
-        resolved_config['aiclResourceName'] = res_name
-        resolved_config['aiclResourceType'] = res_type
+        resolved_config = self.evaluator.resolve_config(config_attrs_with_metadata, context)
 
         config_struct = self._dict_to_struct(resolved_config)
         req = provider_pb2.ApplyResourceChangeRequest(type_name=res_type, config=config_struct)

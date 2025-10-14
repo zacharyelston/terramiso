@@ -1,0 +1,297 @@
+# Simple Dual RAG Demo
+# Shows the benefit of separating code from design docs
+
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "loader" {}
+provider "naga" {}
+
+# ============================================
+# Load Code (High Priority)
+# ============================================
+
+resource "loader_files" "code" {
+  path = "src/aicl/core/engine.py"
+  aiclResourceName = "code"
+}
+
+# ============================================
+# Load Standards/Architecture (Highest Priority)
+# ============================================
+
+resource "loader_files" "standards" {
+  path = "outline"
+  pattern = "*.md"
+  recursive = true
+  aiclResourceName = "standards"
+}
+
+# ============================================
+# Load Design Docs (Medium Priority)
+# ============================================
+
+resource "loader_files" "design" {
+  path = "docs"
+  pattern = "*.md"
+  recursive = true
+  aiclResourceName = "design"
+}
+
+# ============================================
+# Query 1: Code-Focused (Only use code)
+# ============================================
+
+resource "naga_completion" "code_only_analysis" {
+  model = "claude-3-5-sonnet-latest"
+  prompt = <<-EOT
+    Analyze this code and explain how providers are started:
+    
+    ${resource.loader_files.code.content}
+    
+    Focus ONLY on the actual implementation. Be specific about:
+    1. What functions are called
+    2. What parameters are used
+    3. What the exact flow is
+  EOT
+  max_tokens = 1000
+  aiclResourceName = "code_only_analysis"
+}
+
+# ============================================
+# Query 2: Weighted Context (Code + Design)
+# ============================================
+
+resource "naga_completion" "weighted_analysis" {
+  model = "claude-3-5-sonnet-latest"
+  prompt = <<-EOT
+    You're analyzing how to add a new provider to Terramiso.
+    
+    I'm giving you THREE sources with different priorities:
+    
+    [PRIORITY: CRITICAL - Architecture Standards]
+    ${resource.loader_files.standards.content}
+    
+    [PRIORITY: HIGH - Actual Code Implementation]
+    ${resource.loader_files.code.content}
+    
+    [PRIORITY: MEDIUM - Design Documentation]
+    ${resource.loader_files.design.content}
+    
+    Instructions:
+    1. Follow CRITICAL priority standards first (architecture patterns)
+    2. Base implementation details on HIGH priority code
+    3. Use MEDIUM priority docs only for context/explanation
+    4. If sources conflict: standards > code > docs
+    5. Cite which priority level each point comes from
+    
+    Question: What are the exact steps to add a new provider?
+  EOT
+  max_tokens = 1500
+  aiclResourceName = "weighted_analysis"
+}
+
+# ============================================
+# Query 3: Design-First (Wrong approach - for comparison)
+# ============================================
+
+resource "naga_completion" "design_first_analysis" {
+  model = "claude-3-5-sonnet-latest"
+  prompt = <<-EOT
+    Analyze how to add a new provider:
+    
+    [Design Documentation]
+    ${resource.loader_files.design.content}
+    
+    [Code Implementation]
+    ${resource.loader_files.code.content}
+    
+    Question: What are the exact steps to add a new provider?
+  EOT
+  max_tokens = 1500
+  aiclResourceName = "design_first_analysis"
+}
+
+# ============================================
+# PART 4: Judge - Evaluate All Three Approaches
+# ============================================
+
+resource "naga_completion" "judge_evaluation" {
+  model = "claude-3-5-sonnet-latest"
+  prompt = <<-EOT
+    You are an expert code analyst evaluating three different RAG approaches for answering the question:
+    "What are the exact steps to add a new provider to Terramiso?"
+    
+    Evaluate each approach on:
+    1. Accuracy - Does it cite actual implementation details?
+    2. Completeness - Does it cover all necessary steps?
+    3. Standards Compliance - Does it follow architectural patterns?
+    4. Clarity - Is it easy to follow?
+    5. Code vs Theory - Does it provide concrete code examples?
+    
+    Rate each approach 1-10 on each criterion and provide overall recommendation.
+    
+    ---
+    
+    APPROACH 1: Code-Only Analysis
+    ${resource.naga_completion.code_only_analysis.response}
+    
+    ---
+    
+    APPROACH 2: Weighted Analysis (Standards > Code > Design)
+    ${resource.naga_completion.weighted_analysis.response}
+    
+    ---
+    
+    APPROACH 3: Design-First Analysis
+    ${resource.naga_completion.design_first_analysis.response}
+    
+    ---
+    
+    Provide your evaluation in this format:
+    
+    ## Approach 1: Code-Only
+    - Accuracy: X/10 - [reason]
+    - Completeness: X/10 - [reason]
+    - Standards Compliance: X/10 - [reason]
+    - Clarity: X/10 - [reason]
+    - Code vs Theory: X/10 - [reason]
+    - **Total: XX/50**
+    
+    ## Approach 2: Weighted (Standards > Code > Design)
+    - Accuracy: X/10 - [reason]
+    - Completeness: X/10 - [reason]
+    - Standards Compliance: X/10 - [reason]
+    - Clarity: X/10 - [reason]
+    - Code vs Theory: X/10 - [reason]
+    - **Total: XX/50**
+    
+    ## Approach 3: Design-First
+    - Accuracy: X/10 - [reason]
+    - Completeness: X/10 - [reason]
+    - Standards Compliance: X/10 - [reason]
+    - Clarity: X/10 - [reason]
+    - Code vs Theory: X/10 - [reason]
+    - **Total: XX/50**
+    
+    ## Winner: [Approach X]
+    
+    ## Recommendation:
+    [Explain which approach is best for production use and why]
+  EOT
+  max_tokens = 3000
+  aiclResourceName = "judge_evaluation"
+}
+
+# ============================================
+# OUTPUTS - Show Results and Judgment
+# ============================================
+
+output "experiment_status" {
+  value = {
+    step_1_load_standards = "✅ Loaded standards from outline/"
+    step_2_load_code = "✅ Loaded code from src/aicl/core/engine.py"
+    step_3_load_design = "✅ Loaded design docs from docs/"
+    step_4_code_only_analysis = "✅ Generated code-only analysis"
+    step_5_weighted_analysis = "✅ Generated weighted analysis"
+    step_6_design_first_analysis = "✅ Generated design-first analysis"
+    step_7_judge_evaluation = "✅ Judge evaluation complete"
+  }
+}
+
+output "approach_1_code_only" {
+  value = {
+    description = "Uses ONLY code - most accurate but lacks context"
+    response = resource.naga_completion.code_only_analysis.response
+  }
+}
+
+output "approach_2_weighted" {
+  value = {
+    description = "Code prioritized, design for context - RECOMMENDED"
+    response = resource.naga_completion.weighted_analysis.response
+  }
+}
+
+output "approach_3_design_first" {
+  value = {
+    description = "Design first - may miss implementation details"
+    response = resource.naga_completion.design_first_analysis.response
+  }
+}
+
+output "judge_verdict" {
+  value = {
+    description = "Expert evaluation comparing all three approaches"
+    evaluation = resource.naga_completion.judge_evaluation.response
+  }
+}
+
+output "recommendation" {
+  value = <<-EOT
+    ✅ RECOMMENDED APPROACH: Separate RAG Indices with Priority Weighting
+    
+    Why separate code from design?
+    
+    1. **Code Drift**: Design docs can become outdated, code is always current
+    2. **Focus**: Prevents design philosophy from diluting implementation details
+    3. **Accuracy**: Code is the source of truth for "how it actually works"
+    4. **Flexibility**: Can query code-only for implementation, or both for understanding
+    
+    Implementation Strategy:
+    
+    Option A: Separate Pinecone Namespaces
+    - namespace="code" (weight: 1.5)
+    - namespace="design" (weight: 1.0)
+    - namespace="standards" (weight: 2.0)
+    
+    Option B: Metadata Filtering
+    - All in one index with metadata.type = "code" | "design" | "standard"
+    - Filter by type in queries
+    - Apply weights in post-processing
+    
+    Option C: Separate Indices
+    - pinecone_index="terramiso-code"
+    - pinecone_index="terramiso-design"
+    - Query both, merge with weights
+    
+    For Terramiso: Use Option A (namespaces) because:
+    - Single index = simpler management
+    - Namespaces = logical separation
+    - Easy to query individually or combined
+    - Metadata allows fine-grained filtering
+  EOT
+}
+
+output "example_query_patterns" {
+  value = {
+    implementation_question = {
+      query = "How does X work?"
+      strategy = "Query code namespace only (weight: 1.5)"
+      reason = "Need exact implementation details"
+    }
+    best_practices_question = {
+      query = "What's the best way to do X?"
+      strategy = "Query standards (2.0) + code (1.5) + design (1.0)"
+      reason = "Need standards first, then implementation, then context"
+    }
+    why_question = {
+      query = "Why was X designed this way?"
+      strategy = "Query design (1.0) + standards (2.0)"
+      reason = "Need rationale and architectural decisions"
+    }
+    debugging_question = {
+      query = "Why is X failing?"
+      strategy = "Query code namespace only"
+      reason = "Need actual implementation to debug"
+    }
+  }
+}

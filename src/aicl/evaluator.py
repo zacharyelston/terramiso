@@ -13,9 +13,14 @@ class HCLEvaluator:
         if self.state_manager.current_state:
             for resource_id, resource_state in self.state_manager.current_state.resources.items():
                 # Resource type is stored in resource_state.type (e.g., "loader_files")
-                # Resource name is extracted from ID (e.g., "loader-docs" -> "docs")
                 res_type = resource_state.type
-                res_name = resource_id.split('-', 1)[1] if '-' in resource_id else resource_id
+                
+                # Resource name should come from aiclResourceName attribute if available
+                # This is the name used in the HCL config (e.g., "code", "standards", "design")
+                res_name = resource_state.attributes.get('aiclResourceName')
+                if not res_name:
+                    # Fallback: extract from ID (e.g., "loader-docs" -> "docs")
+                    res_name = resource_id.split('-', 1)[1] if '-' in resource_id else resource_id
 
                 if res_type not in context['resource']:
                     context['resource'][res_type] = {}
@@ -39,7 +44,8 @@ class HCLEvaluator:
         if full_match:
             expr = full_match.group(1).strip()
             # Return the actual value without converting to string
-            return self._evaluate_expression(expr, context)
+            result = self._evaluate_expression(expr, context)
+            return result
 
         # Handle partial interpolations (string with embedded ${...})
         if '${' in value:
@@ -57,9 +63,22 @@ class HCLEvaluator:
         parts = expr.split('.')
         current = context
 
-        for part in parts:
-            if isinstance(current, dict) and part in current:
-                current = current[part]
+        for i, part in enumerate(parts):
+            if isinstance(current, dict):
+                if part in current:
+                    current = current[part]
+                # Special handling for resource attributes
+                # If we have a resource object (with 'attributes' key), automatically look inside attributes
+                elif 'attributes' in current:
+                    # This is a resource object, look in attributes
+                    if isinstance(current['attributes'], dict) and part in current['attributes']:
+                        current = current['attributes'][part]
+                    else:
+                        # Not found in attributes either
+                        return f"${{{expr}}}"
+                else:
+                    # Not found anywhere
+                    return f"${{{expr}}}"
             else:
                 return f"${{{expr}}}"
 
