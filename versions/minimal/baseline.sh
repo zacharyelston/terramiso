@@ -7,8 +7,11 @@ set -e
 echo "🚀 Terramiso Baseline Test Suite"
 echo ""
 
-# Run the baseline test
-docker compose run --rm tofu-aicl python3 run_baseline.py
+# Run the local baseline test
+docker compose run --rm tofu-aicl python3 versions/minimal/run_baseline.py
+
+# Run the RAG baseline test
+docker compose run --rm tofu-aicl python3 versions/minimal/run_rag_baseline.py
 
 echo ""
-echo "✅ Baseline test complete!"
+echo "✅ Full baseline suite complete!"

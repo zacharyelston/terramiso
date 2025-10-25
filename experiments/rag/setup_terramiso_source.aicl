@@ -1,0 +1,83 @@
+# Load Terramiso source code into RAG
+
+terraform {
+  required_providers {
+    loader = { source = "aicl/file_loader" }
+    text_splitter = { source = "aicl/text_splitter" }
+    naga = { source = "aicl/naga" }
+    pinecone = { source = "aicl/pinecone" }
+  }
+}
+
+provider "loader" {}
+provider "text_splitter" {}
+provider "naga" {}
+provider "pinecone" {}
+
+# Load source code
+resource "loader_files" "source" {
+  path = "src"
+  glob = "*.py"
+  recursive = true
+  aiclResourceName = "source_code"
+}
+
+# Load providers
+resource "loader_files" "providers" {
+  path = "providers"
+  glob = "*.py"
+  recursive = true
+  aiclResourceName = "provider_code"
+}
+
+# Load protocol
+resource "loader_files" "proto" {
+  path = "proto"
+  glob = "*.proto"
+  recursive = true
+  aiclResourceName = "proto_files"
+}
+
+# Combine all files
+locals {
+  all_files = concat(
+    resource.loader_files.source.files,
+    resource.loader_files.providers.files,
+    resource.loader_files.proto.files
+  )
+}
+
+# Chunk code (larger chunks for code context)
+resource "text_splitter" "chunks" {
+  texts = local.all_files
+  chunk_size = 1500
+  chunk_overlap = 300
+  aiclResourceName = "source_chunks"
+}
+
+# Generate embeddings
+resource "naga_embedding" "vectors" {
+  texts = resource.text_splitter.chunks.chunks
+  model = "text-embedding-3-small"
+  aiclResourceName = "source_embeddings"
+}
+
+# Upsert to Pinecone
+resource "pinecone_upsert" "store" {
+  vectors = resource.naga_embedding.vectors.embeddings
+  index = "tofumiso-source"
+  namespace = "terramiso"
+  aiclResourceName = "source_store"
+}
+
+output "files_loaded" {
+  value = length(local.all_files)
+}
+
+output "chunks_created" {
+  value = length(resource.text_splitter.chunks.chunks)
+}
+
+output "vectors_stored" {
+  value = length(resource.pinecone_upsert.store.ids)
+}

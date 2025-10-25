@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "ragie": {
+      "command": "python3",
+      "args": [
+        "/Users/zacelston/code/terramiso/mcp_ragie_server.py"
+      ],
+      "env": {
+        "RAGIE_API_KEY": "tnt_4kgAlyN24ho_7yLcoDoRV9je2d0WMwPYJUxhyghhu0NBCZZRBgvgYcV"
+      },
+      "description": "Ragie.io RAG-as-a-Service MCP server for document upload and intelligent retrieval"
+    }
+  }
+}

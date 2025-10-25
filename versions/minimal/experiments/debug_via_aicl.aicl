@@ -1,0 +1,57 @@
+# Use AICL itself to debug - load and inspect the code
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "loader" {}
+provider "naga" {}
+
+# Load the evaluator source
+resource "loader_files" "evaluator_source" {
+  path = "./src/aicl"
+  glob = "evaluator.py"
+  max_files = 1
+  aiclResourceName = "evaluator_source"
+}
+
+# Ask the LLM to analyze the code
+resource "naga_completion" "analyze_evaluator" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    Here is the evaluator.py code from Terramiso:
+    
+    ${resource.loader_files.evaluator_source.files[0].content}
+    
+    PROBLEM: When I try to access resource.naga_completion.test.response in an output,
+    it shows the literal string instead of evaluating.
+    
+    Looking at the code:
+    1. Line 38-44 builds context with resource attributes
+    2. Line 71-81 evaluates expressions
+    3. Line 79 returns literal string if path not found
+    
+    QUESTION: Why would "resource.naga_completion.test.response" not resolve?
+    
+    The context structure is:
+    context['resource']['naga_completion']['test'] = {
+      'attributes': {...},
+      ...
+    }
+    
+    So the path should be: resource.naga_completion.test.attributes.response
+    
+    But that ALSO doesn't work. Why? Is 'response' not in attributes?
+    
+    Give me 3 specific things to check and how to fix this.
+  EOT
+  max_tokens = 800
+  temperature = 0.3
+  aiclResourceName = "analyze_evaluator"
+}

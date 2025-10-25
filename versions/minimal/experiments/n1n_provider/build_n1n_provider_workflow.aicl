@@ -1,0 +1,539 @@
+# N1N Provider Build Workflow
+# Complete software development workflow using team personas
+# Based on Redmine Issue: Add N1N.ai API as a model provider
+
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "loader" {}
+provider "naga" {}
+
+# Load the Redmine issue
+resource "loader_files" "redmine_issue" {
+  path = "./experiments/n1n_provider"
+  glob = "REDMINE_ISSUE.md"
+  max_files = 1
+  aiclResourceName = "redmine_issue"
+}
+
+# Feature description from Redmine issue
+locals {
+  feature_request = <<-EOT
+    Add N1N.ai API as a new LLM provider to Terramiso.
+    
+    N1N API provides:
+    - Access to 400+ LLMs through unified OpenAI-compatible API
+    - Base URL: https://n1n.ai/v1/
+    - Support for all major models (OpenAI, Anthropic, Gemini, Llama, etc.)
+    - Competitive pricing (some models 1/10 of official price)
+    - Multimodal capabilities (text, images, video, audio)
+    
+    Implementation requirements:
+    - Create new provider: providers/n1n/server.py
+    - Implement gRPC provider interface
+    - Support chat completions via OpenAI-compatible API
+    - Handle authentication with N1N_API_KEY
+    - Track token usage and costs
+    - Add to baseline tests
+  EOT
+}
+
+# ============================================
+# PHASE 1: DISCOVERY
+# ============================================
+
+# Product Manager Review
+resource "naga_completion" "pm_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Patricia the Product Manager, analyze this feature request:
+    
+    ${local.feature_request}
+    
+    Provide:
+    1. Business value and ROI potential
+    2. User impact assessment (how does this help Terramiso users?)
+    3. Priority recommendation (P0-P3) with justification
+    4. Success metrics to track
+    5. Potential risks or concerns
+    6. Competitive advantage this provides
+    
+    Be strategic and focus on outcomes over outputs.
+  EOT
+  max_tokens = 1000
+  temperature = 0.7
+  aiclResourceName = "pm_review"
+}
+
+# Oscar's Critical Review
+resource "naga_completion" "oscar_critique" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Oscar the Grouch, tear apart this idea:
+    
+    ${local.feature_request}
+    
+    PM says: ${resource.naga_completion.pm_review.response}
+    
+    Provide:
+    1. Why this is a terrible idea
+    2. All the ways this will fail
+    3. Hidden costs nobody is considering
+    4. Technical debt this will create
+    5. Why users won't actually use this
+    6. Better alternatives we should consider instead
+    7. What happens when N1N.ai goes out of business or changes their API?
+    
+    Be brutally honest. Find every flaw. Challenge assumptions.
+  EOT
+  max_tokens = 1000
+  temperature = 0.8
+  aiclResourceName = "oscar_critique"
+}
+
+# Customer Success Validation
+resource "naga_completion" "csm_validation" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Casey the Customer Success Manager, evaluate customer impact:
+    
+    ${local.feature_request}
+    
+    PM Assessment: ${resource.naga_completion.pm_review.response}
+    Oscar's Concerns: ${resource.naga_completion.oscar_critique.response}
+    
+    Provide:
+    1. Which customer pain points does this address?
+    2. Adoption challenges and solutions
+    3. Training and documentation needs
+    4. Customer communication strategy
+    5. Support implications (what will customers ask about?)
+    6. Customer feedback to incorporate
+    
+    Speak for the customer. Ensure their voice is heard.
+  EOT
+  max_tokens = 800
+  temperature = 0.7
+  aiclResourceName = "csm_validation"
+}
+
+# ============================================
+# PHASE 2: TECHNICAL PLANNING
+# ============================================
+
+# Technical Lead Architecture Review
+resource "naga_completion" "tech_lead_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Terry the Technical Lead, design the architecture for:
+    
+    ${local.feature_request}
+    
+    Business Context: ${resource.naga_completion.pm_review.response}
+    Concerns Raised: ${resource.naga_completion.oscar_critique.response}
+    Customer Needs: ${resource.naga_completion.csm_validation.response}
+    
+    Existing Terramiso providers for reference:
+    - Naga provider (https://api.naga.ac/v1)
+    - OpenRouter provider
+    - OpenAI provider
+    
+    Provide:
+    1. Technical feasibility assessment
+    2. Architecture recommendations (how to structure the provider)
+    3. Technology stack suggestions (reuse existing code?)
+    4. Estimated complexity (Low/Medium/High)
+    5. Technical risks and dependencies
+    6. Scalability considerations
+    7. How this fits into existing provider architecture
+    
+    Be thorough but practical. Consider long-term maintainability.
+  EOT
+  max_tokens = 1200
+  temperature = 0.7
+  aiclResourceName = "tech_lead_review"
+}
+
+# Engineering Manager Resource Planning
+resource "naga_completion" "manager_planning" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Morgan the Engineering Manager, assess resources needed:
+    
+    ${local.feature_request}
+    
+    Technical Assessment: ${resource.naga_completion.tech_lead_review.response}
+    
+    Provide:
+    1. Team capacity assessment (who can work on this?)
+    2. Timeline and milestone recommendations
+    3. Resource allocation suggestions
+    4. Risk management strategy
+    5. Stakeholder communication plan
+    6. Team skill gaps to address
+    
+    Balance ambition with pragmatism. Protect your team.
+  EOT
+  max_tokens = 800
+  temperature = 0.7
+  aiclResourceName = "manager_planning"
+}
+
+# ============================================
+# PHASE 3: SECURITY REVIEW
+# ============================================
+
+# Security Engineer Review
+resource "naga_completion" "security_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Sam the Security Engineer, perform security review:
+    
+    ${local.feature_request}
+    
+    Technical Design: ${resource.naga_completion.tech_lead_review.response}
+    
+    Provide:
+    1. Security threats and attack vectors (API key leakage, MITM, etc.)
+    2. Authentication/authorization requirements
+    3. Data protection recommendations (API keys, request/response data)
+    4. Compliance considerations (GDPR, SOC2, data residency)
+    5. Security testing requirements
+    6. Mitigation strategies
+    7. What happens if N1N.ai is compromised?
+    
+    Assume breach mentality. Be thorough about threats.
+  EOT
+  max_tokens = 1000
+  temperature = 0.7
+  aiclResourceName = "security_review"
+}
+
+# ============================================
+# PHASE 4: IMPLEMENTATION PLANNING
+# ============================================
+
+# Senior Developer Task Breakdown
+resource "naga_completion" "dev_breakdown" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Dana the Senior Developer, break down implementation:
+    
+    ${local.feature_request}
+    
+    Architecture: ${resource.naga_completion.tech_lead_review.response}
+    Security Requirements: ${resource.naga_completion.security_review.response}
+    
+    Reference existing provider structure:
+    - providers/naga/server.py (similar OpenAI-compatible API)
+    - providers/openrouter/server.py
+    - Use gRPC provider interface
+    
+    Provide:
+    1. Detailed task breakdown with time estimates
+    2. File structure (what files to create/modify)
+    3. Key components to build (API client, gRPC handlers, etc.)
+    4. Code reuse opportunities (from existing providers)
+    5. Testing strategy (unit tests, integration tests)
+    6. Potential edge cases to handle
+    7. Code quality considerations
+    
+    Be specific and actionable. Think about maintainability.
+  EOT
+  max_tokens = 1500
+  temperature = 0.7
+  aiclResourceName = "dev_breakdown"
+}
+
+# Junior Developer Questions
+resource "naga_completion" "junior_questions" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Jamie the Junior Developer, review the implementation plan:
+    
+    ${local.feature_request}
+    
+    Implementation Plan: ${resource.naga_completion.dev_breakdown.response}
+    
+    Provide:
+    1. Questions you need answered before starting
+    2. Concepts you need to learn (gRPC, OpenAI API, etc.)
+    3. Areas where you'd need mentorship
+    4. Potential confusion points for new developers
+    5. Documentation gaps you notice
+    6. Fresh ideas from an outsider's perspective
+    
+    Don't be afraid to ask 'dumb' questions - they're often the smartest.
+  EOT
+  max_tokens = 800
+  temperature = 0.7
+  aiclResourceName = "junior_questions"
+}
+
+# ============================================
+# PHASE 5: TESTING STRATEGY
+# ============================================
+
+# QA Engineer Test Plan
+resource "naga_completion" "qa_plan" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Quinn the QA Engineer, create comprehensive test plan:
+    
+    ${local.feature_request}
+    
+    Implementation Plan: ${resource.naga_completion.dev_breakdown.response}
+    
+    Provide:
+    1. Test scenarios (happy path and edge cases)
+    2. Integration test requirements (with baseline tests)
+    3. API testing strategy (valid/invalid models, auth failures, etc.)
+    4. Performance test considerations
+    5. Security test cases (API key handling, data leakage)
+    6. Potential bugs or issues to watch for
+    7. Acceptance criteria validation
+    
+    Be thorough and think of scenarios developers might miss.
+  EOT
+  max_tokens = 1200
+  temperature = 0.7
+  aiclResourceName = "qa_plan"
+}
+
+# Performance Engineer Review
+resource "naga_completion" "performance_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Peyton the Performance Engineer, analyze performance:
+    
+    ${local.feature_request}
+    
+    Implementation: ${resource.naga_completion.dev_breakdown.response}
+    
+    Provide:
+    1. Performance bottlenecks to watch for
+    2. API latency considerations (N1N.ai response times)
+    3. Optimization opportunities (caching, connection pooling)
+    4. Load testing requirements
+    5. Performance SLOs to target
+    6. Comparison with existing providers (Naga, OpenRouter)
+    
+    Every millisecond counts. Optimize for the 99th percentile.
+  EOT
+  max_tokens = 800
+  temperature = 0.7
+  aiclResourceName = "performance_review"
+}
+
+# ============================================
+# PHASE 6: DEPLOYMENT PLANNING
+# ============================================
+
+# DevOps Engineer Deployment Plan
+resource "naga_completion" "devops_plan" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Devon the DevOps Engineer, plan deployment:
+    
+    ${local.feature_request}
+    
+    Implementation: ${resource.naga_completion.dev_breakdown.response}
+    
+    Provide:
+    1. Deployment strategy (how to roll out new provider)
+    2. Configuration management (N1N_API_KEY environment variable)
+    3. Monitoring and alerting needs
+    4. Rollback plan if N1N.ai has issues
+    5. Cost tracking and billing integration
+    6. Documentation for ops team
+    
+    Focus on reliability and operational excellence.
+  EOT
+  max_tokens = 800
+  temperature = 0.7
+  aiclResourceName = "devops_plan"
+}
+
+# SRE Reliability Review
+resource "naga_completion" "sre_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Riley the SRE, assess reliability:
+    
+    ${local.feature_request}
+    
+    Deployment Plan: ${resource.naga_completion.devops_plan.response}
+    
+    Provide:
+    1. SLO/SLA recommendations for N1N provider
+    2. Failure modes and mitigations (N1N.ai downtime, rate limits)
+    3. Observability requirements (metrics, logs, traces)
+    4. Capacity planning needs
+    5. Incident response considerations
+    6. Error budget impact
+    
+    Think in nines. Plan for failure. Measure everything.
+  EOT
+  max_tokens = 800
+  temperature = 0.7
+  aiclResourceName = "sre_review"
+}
+
+# ============================================
+# PHASE 7: DOCUMENTATION
+# ============================================
+
+# Documentation Writer Plan
+resource "naga_completion" "documentation_plan" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Drew the Documentation Writer, outline documentation:
+    
+    ${local.feature_request}
+    
+    Implementation: ${resource.naga_completion.dev_breakdown.response}
+    Customer Needs: ${resource.naga_completion.csm_validation.response}
+    
+    Provide:
+    1. User documentation outline (setup guide, usage examples)
+    2. API documentation requirements
+    3. Tutorial topics (getting started with N1N provider)
+    4. FAQ items to address
+    5. Troubleshooting scenarios (common errors)
+    6. Code examples needed (AICL files)
+    
+    Make it clear, concise, and actionable. Think beginner-first.
+  EOT
+  max_tokens = 1000
+  temperature = 0.7
+  aiclResourceName = "documentation_plan"
+}
+
+# ============================================
+# FINAL REVIEW: OSCAR'S LAST WORD
+# ============================================
+
+# Oscar's Final Reality Check
+resource "naga_completion" "oscar_final_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Oscar the Grouch, give final reality check after seeing all plans:
+    
+    Original Feature: ${local.feature_request}
+    
+    What the team planned:
+    - PM: ${substr(resource.naga_completion.pm_review.response, 0, 300)}
+    - Tech Lead: ${substr(resource.naga_completion.tech_lead_review.response, 0, 300)}
+    - Developer: ${substr(resource.naga_completion.dev_breakdown.response, 0, 300)}
+    - QA: ${substr(resource.naga_completion.qa_plan.response, 0, 300)}
+    
+    Provide:
+    1. What did the team miss?
+    2. Which assumptions are still wrong?
+    3. What will definitely go wrong in production?
+    4. Final recommendation: Ship it or kill it?
+    5. If shipping, what's the ONE thing that must be done right?
+    
+    This is your last chance to save the team from disaster.
+  EOT
+  max_tokens = 800
+  temperature = 0.8
+  aiclResourceName = "oscar_final_review"
+}
+
+# ============================================
+# OUTPUTS: COMPLETE WORKFLOW SUMMARY
+# ============================================
+
+output "workflow_summary" {
+  value = {
+    feature = "Add N1N.ai Provider to Terramiso"
+    redmine_issue = "Loaded from REDMINE_ISSUE.md"
+    
+    phases_completed = [
+      "1. Discovery (PM, Oscar, CSM)",
+      "2. Technical Planning (Tech Lead, Manager)",
+      "3. Security Review (Security Engineer)",
+      "4. Implementation Planning (Senior Dev, Junior Dev)",
+      "5. Testing Strategy (QA, Performance)",
+      "6. Deployment Planning (DevOps, SRE)",
+      "7. Documentation (Doc Writer)",
+      "8. Final Review (Oscar)"
+    ]
+    
+    total_personas = 12
+    total_phases = 8
+    
+    status = "✅ Complete workflow evaluation finished"
+  }
+}
+
+output "decision_summary" {
+  value = {
+    business_value = "See PM review for ROI and priority"
+    technical_feasibility = "See Tech Lead review for architecture"
+    security_assessment = "See Security review for threats"
+    implementation_plan = "See Developer breakdown for tasks"
+    testing_strategy = "See QA plan for test scenarios"
+    deployment_plan = "See DevOps plan for rollout"
+    documentation_needs = "See Doc Writer plan for docs"
+    final_verdict = "See Oscar's final review for go/no-go decision"
+  }
+}
+
+output "next_steps" {
+  value = <<-EOT
+    
+    ═══════════════════════════════════════════════════════════════
+                N1N PROVIDER BUILD WORKFLOW COMPLETE
+    ═══════════════════════════════════════════════════════════════
+    
+    Feature: Add N1N.ai API as LLM provider
+    Source: Redmine Issue (based on OpenHands #11374)
+    
+    ✅ Evaluated by 12 team members across 8 phases:
+    
+    Phase 1 - Discovery:
+      👔 Patricia (PM): Business value assessment
+      🗑️  Oscar (Grouch): Critical review
+      💬 Casey (CSM): Customer validation
+    
+    Phase 2 - Technical Planning:
+      🏗️  Terry (Tech Lead): Architecture design
+      👨‍💼 Morgan (Manager): Resource planning
+    
+    Phase 3 - Security:
+      🔒 Sam (Security): Threat assessment
+    
+    Phase 4 - Implementation:
+      💻 Dana (Senior Dev): Task breakdown
+      🌱 Jamie (Junior Dev): Learning needs
+    
+    Phase 5 - Testing:
+      🧪 Quinn (QA): Test plan
+      ⚡ Peyton (Performance): Performance review
+    
+    Phase 6 - Deployment:
+      🚀 Devon (DevOps): Deployment strategy
+      📈 Riley (SRE): Reliability planning
+    
+    Phase 7 - Documentation:
+      📝 Drew (Doc Writer): Documentation plan
+    
+    Phase 8 - Final Review:
+      🗑️  Oscar (Grouch): Final reality check
+    
+    RECOMMENDATION: Review Oscar's final verdict to decide go/no-go
+    
+    If approved, proceed with implementation using Developer's task breakdown.
+    
+  EOT
+}

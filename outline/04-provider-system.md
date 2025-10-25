@@ -1,280 +1,239 @@
-# Provider System Specification
+# Provider System
 
-## Provider Architecture
+## Overview
 
-### Design Principles
-1. **Abstraction**: Unified interface for heterogeneous AI services
-2. **Isolation**: Each provider runs in separate process
-3. **Auto-Discovery**: Drop-in configuration files
-4. **Extensibility**: Easy to add new providers
+**TofuMiso uses OpenTofu's provider protocol (tfplugin6.9) with optional AI extensions.**
 
-### Communication Protocol: gRPC
+### Provider Types
 
-#### Why gRPC?
-- Language-agnostic (protocol buffers)
-- High performance (binary serialization)
-- Bi-directional streaming support
-- Built-in load balancing, retries
+1. **OpenTofu Providers** - Standard infrastructure providers (AWS, Azure, etc.)
+2. **TofuMiso Providers** - AI-specific providers with optional extensions
+
+### Protocol Foundation
+
+- **Base**: tfplugin6.9 (all required RPCs)
+- **Transport**: gRPC
+- **Data Format**: DynamicValue (msgpack or json)
+- **Extensions**: Execute, Validate, GetCapabilities (optional)
 
 ---
 
-## gRPC Service Definition
+## Protocol Definition
 
-### Proto File: `provider.proto`
+### Required RPCs (OpenTofu tfplugin6.9)
 
 ```protobuf
-syntax = "proto3";
-
-package aicl.provider;
-
 service Provider {
-  rpc CreateResource(ResourceRequest) returns (ResourceResponse);
-  rpc ReadResource(ResourceID) returns (ResourceResponse);
-  rpc UpdateResource(ResourceRequest) returns (ResourceResponse);
-  rpc DeleteResource(ResourceID) returns (DeleteResponse);
-  rpc GetCapabilities(Empty) returns (Capabilities);
+  // Schema & Configuration
+  rpc GetProviderSchema(...) returns (...);
+  rpc ValidateProviderConfig(...) returns (...);
+  rpc ConfigureProvider(...) returns (...);
+  
+  // Resource Lifecycle
+  rpc ValidateResourceConfig(...) returns (...);
+  rpc PlanResourceChange(...) returns (...);
+  rpc ApplyResourceChange(...) returns (...);
+  rpc ReadResource(...) returns (...);
+  rpc ImportResourceState(...) returns (...);
+  
+  // Data Sources
+  rpc ReadDataSource(...) returns (...);
+  
+  // Shutdown
+  rpc StopProvider(...) returns (...);
 }
+```
 
-message ResourceRequest {
-  string type = 1;          // e.g., "llm_completion"
-  string name = 2;          // e.g., "answer"
-  map<string, string> config = 3;  // Resource configuration
-  map<string, string> metadata = 4;
+### Optional RPCs (TofuMiso AI Extensions)
+
+```protobuf
+service Provider {
+  // AI-specific operations
+  rpc Execute(ExecuteRequest) returns (stream ExecuteResponse);
+  rpc Validate(ValidateRequest) returns (ValidateResponse);
+  rpc GetCapabilities(GetCapabilitiesRequest) returns (GetCapabilitiesResponse);
 }
-
-message ResourceResponse {
-  string id = 1;
-  string type = 2;
-  map<string, string> attributes = 3;
-  string status = 4;        // "success" | "failed"
-  string error_message = 5;
-}
-
-message ResourceID {
-  string id = 1;
-}
-
-message DeleteResponse {
-  bool success = 1;
-  string message = 2;
-}
-
-message Capabilities {
-  repeated string resource_types = 1;
-  repeated string operations = 2;
-  map<string, string> metadata = 3;
-}
-
-message Empty {}
 ```
 
 ---
 
 ## Provider Lifecycle
 
-### 1. Discovery Phase
+### Startup
 ```
-Scan providers/ directory
-  → Find config.yaml files
-  → Validate schema
-  → Register in ProviderRegistry
-```
-
-### 2. Initialization Phase
-```
-When provider is needed:
-  → Check if already running (port check)
-  → If not: Start subprocess
-  → Wait for gRPC server ready
-  → Establish client connection
+1. Start gRPC subprocess
+2. Call GetProviderSchema
+3. Call ConfigureProvider
+4. Provider ready
 ```
 
-### 3. Execution Phase
+### Execution
 ```
-For each resource operation:
-  → Get provider client
-  → Send gRPC request
-  → Wait for response (with timeout)
-  → Handle success/error
+1. ValidateResourceConfig (optional)
+2. PlanResourceChange
+3. ApplyResourceChange
+4. Update state with response
 ```
 
-### 4. Shutdown Phase
+### Shutdown
 ```
-On engine shutdown:
-  → Send graceful shutdown signal
-  → Wait for provider cleanup (max 5s)
-  → Force kill if timeout
-  → Close gRPC channels
+1. Call StopProvider
+2. Wait for graceful shutdown (5s timeout)
+3. Force kill if needed
 ```
 
 ---
 
-## Provider Configuration Schema
+## Provider Configuration
 
-### config.yaml Structure
+### TofuMiso Provider Config
 
 ```yaml
 provider:
-  # Identity
-  name: string                    # Unique identifier (lowercase, underscores)
-  display_name: string            # Human-readable name
-  version: string                 # Semantic version (e.g., "1.0.0")
-  source: string                  # Registry path (e.g., "aicl/openai")
-  description: string
+  name: naga
+  source: tofumiso/naga
+  version: "1.0.0"
   
-  # Runtime
   runtime:
-    entrypoint: string            # Executable file (e.g., "server.py")
-    default_port: int             # gRPC port (50051-50100)
-    mode: enum                    # subprocess | docker | both
-    args: string[]                # Optional CLI arguments
-    env: map<string, string>      # Optional environment variables
+    entrypoint: server.py
+    port: 50052
+    mode: subprocess
   
-  # Environment
   environment:
-    required_vars: string[]       # Must be set (e.g., API keys)
-    optional_vars: string[]       # Optional settings
+    required: ["NAGA_API_KEY"]
   
-  # Capabilities
   capabilities:
-    types: string[]               # Resource types (e.g., ["llm", "embeddings"])
-    operations: string[]          # Supported operations
-  
-  # Models (references to catalog)
-  model_ids: string[]             # IDs from v2/config/models.yaml
+    execute: true      # Supports streaming
+    validate: true     # Supports assertions
+    cost_tracking: true
 ```
 
-### Validation Rules
-- `name`: Must be unique, lowercase, alphanumeric + underscores
-- `default_port`: 50001-60000 range, unique per provider
-- `mode`: One of `subprocess`, `docker`, `both`
-- `model_ids`: Must exist in model catalog
+### OpenTofu Provider Usage
+
+```hcl
+# Use standard OpenTofu provider
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
+```
 
 ---
 
-## Provider Implementation Guide
+## Implementation Guide
 
-### Minimal Provider (Python Example)
+### Minimal TofuMiso Provider
 
 ```python
-# providers/my_provider/server.py
-import grpc
-from concurrent import futures
-from v2.runtime import create_provider_server
-import provider_pb2
-import provider_pb2_grpc
+import tfplugin6_pb2 as tf
+import tfplugin6_pb2_grpc as tf_grpc
 
-class MyProvider(provider_pb2_grpc.ProviderServicer):
-    def CreateResource(self, request, context):
-        # Implement resource creation logic
-        return provider_pb2.ResourceResponse(
-            id=f"{request.type}.{request.name}",
-            type=request.type,
-            attributes={"status": "created"},
-            status="success"
-        )
+class MyProvider(tf_grpc.ProviderServicer):
+    def GetProviderSchema(self, request, context):
+        # Return schema definition
+        pass
+    
+    def ConfigureProvider(self, request, context):
+        # Configure provider (API keys, etc.)
+        pass
+    
+    def ApplyResourceChange(self, request, context):
+        # Create/update resource
+        # Return new state as DynamicValue
+        pass
     
     def ReadResource(self, request, context):
-        # Implement resource read logic
+        # Read current resource state
         pass
     
-    def UpdateResource(self, request, context):
-        # Implement resource update logic
-        pass
+    # Optional AI extensions
+    def Execute(self, request, context):
+        # Stream responses for long-running operations
+        for chunk in generate_response():
+            yield ExecuteResponse(data=chunk)
     
-    def DeleteResource(self, request, context):
-        # Implement resource deletion logic
+    def Validate(self, request, context):
+        # Perform quality checks
         pass
-    
-    def GetCapabilities(self, request, context):
-        return provider_pb2.Capabilities(
-            resource_types=["my_resource"],
-            operations=["create", "read", "update", "delete"]
-        )
-
-if __name__ == '__main__':
-    create_provider_server(MyProvider())
 ```
 
-### Provider Registration (Automatic)
+---
 
-1. Create directory: `providers/my_provider/`
-2. Add `config.yaml`
-3. Add `server.py` (or other entrypoint)
-4. Provider auto-discovered on next engine run
+## TofuMiso AI Providers
+
+### Naga Provider
+- LLM completions and embeddings
+- Streaming support via Execute RPC
+- Cost tracking built-in
+- Requires: `NAGA_API_KEY`
+
+### Pinecone Provider
+- Vector database operations
+- Index management, upsert, query
+- Requires: `PINECONE_API_KEY`
+
+### File Loader Provider
+- Load documents from filesystem
+- Supports multiple formats
+- No external dependencies
+
+### Text Splitter Provider
+- Chunk text for embeddings
+- Configurable chunk size/overlap
+- No external dependencies
+
+### Command Provider
+- Execute shell commands
+- Capture stdout/stderr
+- No external dependencies
 
 ---
 
-## Built-in Providers
+## OpenTofu Provider Compatibility
 
-### 1. OpenAI Provider
-- **Types**: llm, embeddings
-- **Operations**: chat_completion, text_embedding
-- **Models**: gpt-4o, gpt-4o-mini, text-embedding-3-small, etc
-- **Config**: Requires `OPENAI_API_KEY`
+### Tested Providers
+- `hashicorp/local` - Local file operations
+- `hashicorp/null` - Null resource for testing
+- `hashicorp/random` - Random value generation
 
-### 2. Naga.ai Provider
-- **Types**: llm, embeddings
-- **Operations**: chat_completion, text_embedding
-- **Models**: OpenAI-compatible models at lower cost
-- **Config**: Requires `NAGA_API_KEY`
+### Usage Example
 
-### 3. OpenRouter Provider
-- **Types**: llm
-- **Operations**: chat_completion
-- **Models**: 50+ models (Claude, Mistral, Gemini, etc)
-- **Config**: Requires `OPENROUTER_API_KEY`
+```hcl
+# Mix OpenTofu and TofuMiso providers
+terraform {
+  required_providers {
+    aws = { source = "hashicorp/aws" }
+    naga = { source = "tofumiso/naga" }
+  }
+}
 
-### 4. Pinecone Provider
-- **Types**: vector_db
-- **Operations**: create_index, upsert_vectors, query_vectors
-- **Config**: Requires `PINECONE_API_KEY`, `PINECONE_HOST_URL`
+# Infrastructure (OpenTofu)
+resource "aws_s3_bucket" "data" {
+  bucket = "ai-data"
+}
 
-### 5. Ragie.io Provider
-- **Types**: rag_service
-- **Operations**: upload_document, retrieve_context
-- **Config**: Requires `RAGIE_API_KEY`
-
-### 6. File Loader Provider
-- **Types**: document_loader
-- **Operations**: load_file, load_directory
-- **Config**: None (local file system)
-
-### 7. Text Splitter Provider
-- **Types**: text_processor
-- **Operations**: chunk_text
-- **Config**: None
-
-### 8. Command Assertion Provider
-- **Types**: testing
-- **Operations**: assert_output
-- **Config**: None
-
-### 9. Azure OpenAI Provider
-- **Types**: llm, embeddings
-- **Operations**: chat_completion, text_embedding
-- **Config**: Requires Azure credentials
+# AI workflow (TofuMiso)
+resource "naga_completion" "analyze" {
+  prompt = "Analyze bucket: ${resource.aws_s3_bucket.data.id}"
+}
+```
 
 ---
 
-## Provider Best Practices
+## Best Practices
 
-### Error Handling
-- Return descriptive error messages
-- Use gRPC status codes appropriately
-- Log errors internally for debugging
+### For Provider Developers
+- Implement all required OpenTofu RPCs
+- Use DynamicValue for state
+- Add AI extensions (Execute/Validate) as needed
+- Follow OpenTofu schema patterns
 
-### Resource Management
-- Clean up on shutdown
-- Release API connections
-- Close file handles
-
-### Configuration
-- Validate required environment variables at startup
-- Provide sensible defaults
-- Document all configuration options
-
-### Testing
-- Unit tests for each operation
-- Integration tests with mock gRPC
-- End-to-end tests with real APIs (optional)
+### For Users
+- Use OpenTofu providers for infrastructure
+- Use TofuMiso providers for AI workflows
+- Mix both in the same configuration
+- Leverage dependency management

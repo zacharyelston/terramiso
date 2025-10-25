@@ -1,0 +1,42 @@
+# Ask the LLM how to fix Terramiso output evaluation
+
+terraform {
+  required_providers {
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "naga" {}
+
+resource "naga_completion" "help_request" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    I'm using a Terraform-like system called Terramiso/AICL. 
+    
+    When I create a resource like:
+    ```
+    resource "naga_completion" "test" {
+      prompt = "Hello"
+      aiclResourceName = "test"
+    }
+    ```
+    
+    And try to output it:
+    ```
+    output "response" {
+      value = resource.naga_completion.test.response
+    }
+    ```
+    
+    The output shows: `${resource.naga_completion.test.response}` (literal string, not evaluated)
+    
+    The resource IS created successfully. The state file exists. But outputs don't evaluate expressions.
+    
+    In 200 words or less, what are the 3 most likely causes and how to debug them?
+  EOT
+  max_tokens = 300
+  temperature = 0.7
+  aiclResourceName = "help_request"
+}

@@ -1,0 +1,70 @@
+# Query RAG systems - v2 (build prompt from parts)
+
+terraform {
+  required_providers {
+    pinecone = { source = "aicl/pinecone" }
+    naga = { source = "aicl/naga" }
+  }
+}
+
+provider "pinecone" {}
+provider "naga" {}
+
+variable "question" {
+  type = string
+}
+
+variable "outline_section" {
+  type = string
+}
+
+# Generate query embedding
+resource "naga_embedding" "query" {
+  text = var.question
+  model = "text-embedding-3-small"
+  aiclResourceName = "query_embedding"
+}
+
+# Query Terramiso source
+resource "pinecone_query" "terramiso" {
+  query_vector = resource.naga_embedding.query.embedding
+  index = "tofumiso-source"
+  namespace = "terramiso"
+  top_k = 5
+  aiclResourceName = "terramiso_results"
+}
+
+# Query OpenTofu source
+resource "pinecone_query" "opentofu" {
+  query_vector = resource.naga_embedding.query.embedding
+  index = "tofumiso-source"
+  namespace = "opentofu"
+  top_k = 5
+  aiclResourceName = "opentofu_results"
+}
+
+# Build prompt from parts
+locals {
+  prompt_template = "You are writing the TofuMiso outline document: %s\n\nQuestion: %s\n\nContext from Terramiso (current implementation):\n%s\n\nContext from OpenTofu (target protocol):\n%s\n\nRequirements:\n1. TofuMiso uses OpenTofu's tfplugin6.9 protocol as base\n2. Add AI extensions (Execute, Validate) as optional RPCs\n3. Keep content concise and modular\n4. Focus on practical implementation\n5. Show how OpenTofu and TofuMiso work together\n\nGenerate the content for this outline section in Markdown format.\nBe specific, technical, and reference actual code patterns from both sources."
+  
+  final_prompt = format(
+    local.prompt_template,
+    var.outline_section,
+    var.question,
+    join("\n", resource.pinecone_query.terramiso.results),
+    join("\n", resource.pinecone_query.opentofu.results)
+  )
+}
+
+# Generate outline content with LLM
+resource "naga_completion" "outline_content" {
+  model = "gpt-4"
+  prompt = local.final_prompt
+  max_tokens = 2000
+  temperature = 0.3
+  aiclResourceName = "outline_content"
+}
+
+output "generated_content" {
+  value = resource.naga_completion.outline_content.response
+}

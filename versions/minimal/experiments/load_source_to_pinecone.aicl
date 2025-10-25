@@ -1,0 +1,93 @@
+# Load Terramiso Source Code into Pinecone for RAG
+# Step 1: Load and chunk the source code
+
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+    splitter = {
+      source = "aicl/text_splitter"
+    }
+    naga = {
+      source = "aicl/naga"
+    }
+    pinecone = {
+      source = "aicl/pinecone"
+    }
+  }
+}
+
+provider "loader" {}
+provider "splitter" {}
+provider "naga" {}
+provider "pinecone" {}
+
+# Load Python source files
+resource "loader_files" "source_code" {
+  path = "./src"
+  glob = "*.py"
+  max_files = 50
+  aiclResourceName = "source_code"
+}
+
+# Load provider code
+resource "loader_files" "providers" {
+  path = "./providers"
+  glob = "*.py"
+  max_files = 50
+  aiclResourceName = "providers"
+}
+
+# Load documentation
+resource "loader_files" "docs" {
+  path = "./docs"
+  glob = "*.md"
+  max_files = 20
+  aiclResourceName = "docs"
+}
+
+# Chunk the source code for better retrieval
+resource "splitter_text" "code_chunks" {
+  text = join("\n\n---FILE SEPARATOR---\n\n", [
+    for file in resource.loader_files.source_code.files : 
+    "FILE: ${file.path}\n\n${file.content}"
+  ])
+  chunk_size = 1000
+  chunk_overlap = 200
+  aiclResourceName = "code_chunks"
+}
+
+# Generate embeddings for each chunk
+resource "naga_embedding" "code_embeddings" {
+  model = "text-embedding-3-small"
+  texts = resource.splitter_text.code_chunks.chunks
+  aiclResourceName = "code_embeddings"
+}
+
+# Store in Pinecone
+resource "pinecone_upsert" "store_code" {
+  namespace = "terramiso-source"
+  vectors = [
+    for i, chunk in resource.splitter_text.code_chunks.chunks : {
+      id = "chunk-${i}"
+      values = resource.naga_embedding.code_embeddings.embeddings[i]
+      metadata = {
+        text = chunk
+        chunk_index = i
+        source = "terramiso-source-code"
+      }
+    }
+  ]
+  aiclResourceName = "store_code"
+}
+
+output "indexing_complete" {
+  value = {
+    status = "✅ Source code indexed in Pinecone"
+    files_loaded = length(resource.loader_files.source_code.files)
+    chunks_created = length(resource.splitter_text.code_chunks.chunks)
+    namespace = "terramiso-source"
+    ready_for_queries = true
+  }
+}

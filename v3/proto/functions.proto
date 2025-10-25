@@ -1,0 +1,59 @@
+// Function definitions and execution
+
+syntax = "proto3";
+package aiprovider;
+
+import "common.proto";
+
+option go_package = "github.com/terramiso/v3/proto";
+
+// Function defines a reusable provider function
+message Function {
+    repeated FunctionParameter parameters = 1;
+    FunctionParameter variadic_parameter = 2;
+    FunctionReturn return = 3;
+    string summary = 4;
+    string description = 5;
+    string description_kind = 6;
+    bool deprecated = 7;
+    string deprecation_message = 8;
+}
+
+// FunctionParameter defines a function parameter
+message FunctionParameter {
+    string name = 1;
+    bytes type = 2;  // JSON-encoded type
+    bool allow_null_value = 3;
+    bool allow_unknown_values = 4;
+    string description = 5;
+    string description_kind = 6;
+}
+
+// FunctionReturn defines a function return type
+message FunctionReturn {
+    bytes type = 1;  // JSON-encoded type
+}
+
+// GetFunctions retrieves all provider functions
+message GetFunctions {
+    message Request {}
+    
+    message Response {
+        map<string, Function> functions = 1;
+        repeated Diagnostic diagnostics = 2;
+    }
+}
+
+// CallFunction executes a provider function
+message CallFunction {
+    message Request {
+        string name = 1;
+        repeated DynamicValue arguments = 2;
+    }
+    
+    message Response {
+        DynamicValue result = 1;
+        DynamicValue error = 2;
+        repeated Diagnostic diagnostics = 3;
+    }
+}

@@ -1,0 +1,15 @@
+# Ultra simple test
+terraform {
+  required_providers {
+    cmd = {
+      source = "aicl/command_assertion"
+    }
+  }
+}
+
+provider "cmd" {}
+
+resource "cmd_exec" "test_write" {
+  command = "echo 'Hello from Docker' > /app/experiments/docker_test.txt && cat /app/experiments/docker_test.txt"
+  aiclResourceName = "test_write"
+}

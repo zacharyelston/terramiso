@@ -1,0 +1,61 @@
+# Example: Orchestrating OpenTofu from Terramiso
+
+terraform {
+  required_providers {
+    # Terramiso provider for running shell commands
+    cmd = {
+      source = "aicl/command_assertion"
+    }
+    # Terramiso provider for LLM-based decisions
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "cmd" {}
+provider "naga" {}
+
+# 1. Use an LLM to decide what kind of infrastructure is needed
+resource "naga_completion" "decision_engine" {
+  model            = "gpt-4o-mini-2024-07-18"
+  prompt           = "A user wants to deploy a simple static website. Should we use an AWS S3 bucket or a DigitalOcean Droplet? Respond with only 's3' or 'droplet'."
+  max_tokens       = 5
+  temperature      = 0.1
+  aiclResourceName = "decision_engine"
+}
+
+# 2. Generate OpenTofu variables based on the LLM's decision
+# This command writes a 'decision.tfvars.json' file to disk.
+resource "cmd_exec" "generate_tfvars" {
+  command = <<-EOT
+    echo '{
+      "deploy_target": "${resource.naga_completion.decision_engine.response}"
+    }' > ./opentofu_project/decision.tfvars.json
+  EOT
+  # This resource depends on the naga_completion resource
+  depends_on = [resource.naga_completion.decision_engine]
+  aiclResourceName = "generate_tfvars"
+}
+
+# 3. Run OpenTofu using the generated variables
+# This assumes you have an 'opentofu_project' directory with .tf files.
+resource "cmd_exec" "run_opentofu" {
+  command = "tofu -chdir=./opentofu_project apply -auto-approve -var-file=decision.tfvars.json"
+  # This resource depends on the tfvars file being created
+  depends_on = [resource.cmd_exec.generate_tfvars]
+  aiclResourceName = "run_opentofu"
+}
+
+# 4. Capture the output from the OpenTofu run
+resource "cmd_exec" "get_tofu_output" {
+  command = "tofu -chdir=./opentofu_project output -json"
+  # This resource depends on the OpenTofu apply completing
+  depends_on = [resource.cmd_exec.run_opentofu]
+  aiclResourceName = "get_tofu_output"
+}
+
+# 5. Display the output from the OpenTofu infrastructure
+output "infrastructure_outputs" {
+  value = resource.cmd_exec.get_tofu_output.stdout
+}

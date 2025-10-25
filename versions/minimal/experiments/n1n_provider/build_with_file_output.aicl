@@ -1,0 +1,368 @@
+# N1N Provider Build Workflow - With File Output
+# Each persona's response is written to a file using command_assertion
+
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+    naga = {
+      source = "aicl/naga"
+    }
+    cmd = {
+      source = "aicl/command_assertion"
+    }
+  }
+}
+
+provider "loader" {}
+provider "naga" {}
+provider "cmd" {}
+
+# Load the Redmine issue
+resource "loader_files" "redmine_issue" {
+  path = "./experiments/n1n_provider"
+  glob = "REDMINE_ISSUE.md"
+  max_files = 1
+  aiclResourceName = "redmine_issue"
+}
+
+locals {
+  feature_request = <<-EOT
+    Add N1N.ai API as a new LLM provider to Terramiso.
+    
+    N1N API provides:
+    - Access to 400+ LLMs through unified OpenAI-compatible API
+    - Base URL: https://n1n.ai/v1/
+    - Support for all major models (OpenAI, Anthropic, Gemini, Llama, etc.)
+    - Competitive pricing (some models 1/10 of official price)
+    - Multimodal capabilities (text, images, video, audio)
+  EOT
+  
+  output_dir = "./experiments/n1n_provider/responses"
+}
+
+# Create output directory
+resource "cmd_exec" "create_output_dir" {
+  command = "mkdir -p ${local.output_dir}"
+  aiclResourceName = "create_output_dir"
+}
+
+# ============================================
+# PHASE 1: DISCOVERY - Product Manager
+# ============================================
+
+resource "naga_completion" "pm_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Patricia the Product Manager, analyze this feature request:
+    
+    ${local.feature_request}
+    
+    Provide:
+    1. Business value and ROI potential
+    2. User impact assessment
+    3. Priority recommendation (P0-P3)
+    4. Success metrics to track
+    5. Potential risks or concerns
+    6. Competitive advantage
+    
+    Be strategic and focus on outcomes.
+  EOT
+  max_tokens = 1000
+  temperature = 0.7
+  aiclResourceName = "pm_review"
+}
+
+# Write PM response to file
+resource "cmd_exec" "save_pm_response" {
+  command = "cat > ${local.output_dir}/01_pm_review.md << 'ENDOFRESPONSE'\n# Product Manager Review\n\n## Patricia's Assessment\n\n${resource.naga_completion.pm_review.response}\n\nENDOFRESPONSE"
+  aiclResourceName = "save_pm_response"
+}
+
+# ============================================
+# PHASE 1: DISCOVERY - Oscar the Grouch
+# ============================================
+
+resource "naga_completion" "oscar_critique" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Oscar the Grouch, tear apart this idea:
+    
+    ${local.feature_request}
+    
+    Provide:
+    1. Why this is a terrible idea
+    2. All the ways this will fail
+    3. Hidden costs nobody is considering
+    4. Technical debt this will create
+    5. Why users won't actually use this
+    6. Better alternatives
+    
+    Be brutally honest. Find every flaw.
+  EOT
+  max_tokens = 1000
+  temperature = 0.8
+  aiclResourceName = "oscar_critique"
+}
+
+resource "cmd_exec" "save_oscar_response" {
+  command = "cat > ${local.output_dir}/02_oscar_critique.md << 'ENDOFRESPONSE'\n# Oscar's Critical Review\n\n## The Pessimist's Take\n\n${resource.naga_completion.oscar_critique.response}\n\nENDOFRESPONSE"
+  aiclResourceName = "save_oscar_response"
+}
+
+# ============================================
+# PHASE 2: TECHNICAL PLANNING - Tech Lead
+# ============================================
+
+resource "naga_completion" "tech_lead_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Terry the Technical Lead, design architecture for:
+    
+    ${local.feature_request}
+    
+    Context:
+    - Existing providers: Naga, OpenRouter, OpenAI
+    - All use gRPC provider interface
+    - OpenAI-compatible APIs are easy to integrate
+    
+    Provide:
+    1. Technical feasibility assessment
+    2. Architecture recommendations
+    3. Technology stack suggestions
+    4. Estimated complexity (Low/Medium/High)
+    5. Technical risks and dependencies
+    6. Scalability considerations
+    
+    Be thorough but practical.
+  EOT
+  max_tokens = 1200
+  temperature = 0.7
+  aiclResourceName = "tech_lead_review"
+}
+
+resource "cmd_exec" "save_tech_lead_response" {
+  command = "cat > ${local.output_dir}/03_tech_lead_review.md << 'ENDOFRESPONSE'\n# Technical Lead Review\n\n## Terry's Architecture Design\n\n${resource.naga_completion.tech_lead_review.response}\n\nENDOFRESPONSE"
+  aiclResourceName = "save_tech_lead_response"
+}
+
+# ============================================
+# PHASE 3: SECURITY REVIEW
+# ============================================
+
+resource "naga_completion" "security_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Sam the Security Engineer, perform security review:
+    
+    ${local.feature_request}
+    
+    Provide:
+    1. Security threats and attack vectors
+    2. Authentication/authorization requirements
+    3. Data protection recommendations
+    4. Compliance considerations (GDPR, SOC2)
+    5. Security testing requirements
+    6. Mitigation strategies
+    
+    Assume breach mentality. Be thorough about threats.
+  EOT
+  max_tokens = 1000
+  temperature = 0.7
+  aiclResourceName = "security_review"
+}
+
+resource "cmd_exec" "save_security_response" {
+  command = "cat > ${local.output_dir}/04_security_review.md << 'ENDOFRESPONSE'\n# Security Review\n\n## Sam's Threat Assessment\n\n${resource.naga_completion.security_review.response}\n\nENDOFRESPONSE"
+  aiclResourceName = "save_security_response"
+}
+
+# ============================================
+# PHASE 4: IMPLEMENTATION - Senior Developer
+# ============================================
+
+resource "naga_completion" "dev_breakdown" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Dana the Senior Developer, break down implementation:
+    
+    ${local.feature_request}
+    
+    Reference existing provider structure:
+    - providers/naga/server.py (similar OpenAI-compatible API)
+    - Use gRPC provider interface
+    
+    Provide:
+    1. Detailed task breakdown with time estimates
+    2. File structure (what files to create/modify)
+    3. Key components to build
+    4. Code reuse opportunities
+    5. Testing strategy
+    6. Potential edge cases
+    
+    Be specific and actionable.
+  EOT
+  max_tokens = 1500
+  temperature = 0.7
+  aiclResourceName = "dev_breakdown"
+}
+
+resource "cmd_exec" "save_dev_response" {
+  command = "cat > ${local.output_dir}/05_dev_breakdown.md << 'ENDOFRESPONSE'\n# Implementation Breakdown\n\n## Dana's Task Plan\n\n${resource.naga_completion.dev_breakdown.response}\n\nENDOFRESPONSE"
+  aiclResourceName = "save_dev_response"
+}
+
+# ============================================
+# PHASE 5: TESTING - QA Engineer
+# ============================================
+
+resource "naga_completion" "qa_plan" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Quinn the QA Engineer, create test plan:
+    
+    ${local.feature_request}
+    
+    Provide:
+    1. Test scenarios (happy path and edge cases)
+    2. Integration test requirements
+    3. API testing strategy
+    4. Performance test considerations
+    5. Security test cases
+    6. Potential bugs to watch for
+    
+    Be thorough and think of scenarios developers might miss.
+  EOT
+  max_tokens = 1200
+  temperature = 0.7
+  aiclResourceName = "qa_plan"
+}
+
+resource "cmd_exec" "save_qa_response" {
+  command = "cat > ${local.output_dir}/06_qa_plan.md << 'ENDOFRESPONSE'\n# QA Test Plan\n\n## Quinn's Testing Strategy\n\n${resource.naga_completion.qa_plan.response}\n\nENDOFRESPONSE"
+  aiclResourceName = "save_qa_response"
+}
+
+# ============================================
+# PHASE 6: DEPLOYMENT - DevOps Engineer
+# ============================================
+
+resource "naga_completion" "devops_plan" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Devon the DevOps Engineer, plan deployment:
+    
+    ${local.feature_request}
+    
+    Provide:
+    1. Deployment strategy
+    2. Configuration management (N1N_API_KEY)
+    3. Monitoring and alerting needs
+    4. Rollback plan
+    5. Cost tracking
+    6. Documentation for ops team
+    
+    Focus on reliability and operational excellence.
+  EOT
+  max_tokens = 800
+  temperature = 0.7
+  aiclResourceName = "devops_plan"
+}
+
+resource "cmd_exec" "save_devops_response" {
+  command = "cat > ${local.output_dir}/07_devops_plan.md << 'ENDOFRESPONSE'\n# Deployment Plan\n\n## Devon's Operations Strategy\n\n${resource.naga_completion.devops_plan.response}\n\nENDOFRESPONSE"
+  aiclResourceName = "save_devops_response"
+}
+
+# ============================================
+# FINAL REVIEW: Oscar's Last Word
+# ============================================
+
+resource "naga_completion" "oscar_final_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Oscar the Grouch, give final reality check:
+    
+    Original Feature: ${local.feature_request}
+    
+    The team has planned everything. Now:
+    1. What did the team miss?
+    2. Which assumptions are still wrong?
+    3. What will definitely go wrong in production?
+    4. Final recommendation: Ship it or kill it?
+    5. If shipping, what's the ONE thing that must be done right?
+    
+    This is your last chance to save the team from disaster.
+  EOT
+  max_tokens = 800
+  temperature = 0.8
+  aiclResourceName = "oscar_final_review"
+}
+
+resource "cmd_exec" "save_oscar_final_response" {
+  command = "cat > ${local.output_dir}/08_oscar_final_review.md << 'ENDOFRESPONSE'\n# Oscar's Final Verdict\n\n## The Last Reality Check\n\n${resource.naga_completion.oscar_final_review.response}\n\nENDOFRESPONSE"
+  aiclResourceName = "save_oscar_final_response"
+}
+
+# ============================================
+# CREATE INDEX FILE
+# ============================================
+
+resource "cmd_exec" "create_index" {
+  command = <<-EOT
+    cat > ${local.output_dir}/README.md << 'ENDOFINDEX'
+# N1N Provider Build - Team Persona Responses
+
+This directory contains the responses from each team member evaluating the N1N provider feature.
+
+## Workflow Phases
+
+1. **[Product Manager Review](01_pm_review.md)** - Patricia's business assessment
+2. **[Oscar's Critique](02_oscar_critique.md)** - The pessimist's concerns
+3. **[Technical Lead Review](03_tech_lead_review.md)** - Terry's architecture design
+4. **[Security Review](04_security_review.md)** - Sam's threat assessment
+5. **[Implementation Breakdown](05_dev_breakdown.md)** - Dana's task plan
+6. **[QA Test Plan](06_qa_plan.md)** - Quinn's testing strategy
+7. **[Deployment Plan](07_devops_plan.md)** - Devon's operations strategy
+8. **[Oscar's Final Verdict](08_oscar_final_review.md)** - The last reality check
+
+## How to Read
+
+Start with the PM review to understand business value, then read Oscar's critique to see concerns.
+Follow the technical planning through to deployment.
+End with Oscar's final verdict for the go/no-go decision.
+
+## Feature Summary
+
+**Add N1N.ai API as LLM Provider**
+- 400+ models through one API
+- OpenAI-compatible
+- Cost savings
+- Unified billing
+
+Generated: $(date)
+ENDOFINDEX
+  EOT
+  aiclResourceName = "create_index"
+}
+
+output "workflow_complete" {
+  value = {
+    status = "✅ Workflow complete - responses saved to files"
+    output_directory = local.output_dir
+    personas_evaluated = 8
+    files_created = [
+      "01_pm_review.md",
+      "02_oscar_critique.md",
+      "03_tech_lead_review.md",
+      "04_security_review.md",
+      "05_dev_breakdown.md",
+      "06_qa_plan.md",
+      "07_devops_plan.md",
+      "08_oscar_final_review.md",
+      "README.md"
+    ]
+    next_steps = "Read the files in ${local.output_dir}/ to see each persona's response"
+  }
+}

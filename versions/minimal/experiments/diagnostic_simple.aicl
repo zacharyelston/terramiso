@@ -1,0 +1,21 @@
+# Ultra-Simple Diagnostic Test
+# Goal: Get ONE thing working - see an LLM response
+
+terraform {
+  required_providers {
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "naga" {}
+
+# Ask the LLM to help us debug Terramiso
+resource "naga_completion" "debug_help" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = "In exactly 10 words, say: Terramiso LLM provider is working correctly"
+  max_tokens = 20
+  temperature = 0.0
+  aiclResourceName = "debug_help"
+}

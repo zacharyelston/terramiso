@@ -1,0 +1,86 @@
+# YTBD Codebase Baseline Analysis
+# This experiment establishes a baseline understanding of the YTBD codebase
+
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+    splitter = {
+      source = "aicl/text_splitter"
+    }
+  }
+}
+
+provider "loader" {}
+provider "splitter" {}
+
+# Load key documentation files
+resource "loader_files" "ytbd_docs" {
+  path = "/Users/zacelston/code/ytbd/docs"
+  glob = "*.md"
+  max_files = 10
+  aiclResourceName = "ytbd_docs"
+}
+
+# Load pipeline configuration files
+resource "loader_files" "pipeline_configs" {
+  path = "/Users/zacelston/code/ytbd/pipelines"
+  glob = "*.yml"
+  max_files = 20
+  aiclResourceName = "pipeline_configs"
+}
+
+# Load terraform configurations
+resource "loader_files" "terraform_configs" {
+  path = "/Users/zacelston/code/ytbd/terraform"
+  glob = "*.tf"
+  max_files = 15
+  aiclResourceName = "terraform_configs"
+}
+
+# Load docker configurations
+resource "loader_files" "docker_configs" {
+  path = "/Users/zacelston/code/ytbd/docker"
+  glob = "*.yml"
+  max_files = 10
+  aiclResourceName = "docker_configs"
+}
+
+# Load main pipeline file
+resource "loader_files" "main_pipeline" {
+  path = "/Users/zacelston/code/ytbd"
+  glob = "azure-pipelines*.yml"
+  max_files = 5
+  aiclResourceName = "main_pipeline"
+}
+
+# Split documentation into chunks for analysis
+resource "splitter_text" "doc_chunks" {
+  text = resource.loader_files.ytbd_docs.content
+  chunk_size = 1000
+  chunk_overlap = 200
+  aiclResourceName = "doc_chunks"
+}
+
+# Output summary
+output "baseline_summary" {
+  value = <<-EOT
+    ✅ YTBD Baseline Analysis Complete
+    
+    Files Loaded:
+    - Documentation: ${length(split("\n", resource.loader_files.ytbd_docs.content))} lines
+    - Pipeline Configs: ${length(split("\n", resource.loader_files.pipeline_configs.content))} lines
+    - Terraform Configs: ${length(split("\n", resource.loader_files.terraform_configs.content))} lines
+    - Docker Configs: ${length(split("\n", resource.loader_files.docker_configs.content))} lines
+    - Main Pipelines: ${length(split("\n", resource.loader_files.main_pipeline.content))} lines
+    
+    Documentation Chunks: ${length(resource.splitter_text.doc_chunks.chunks)}
+    
+    Ready for deeper analysis!
+  EOT
+}
+
+output "doc_chunk_count" {
+  value = "Documentation split into ${length(resource.splitter_text.doc_chunks.chunks)} chunks"
+}

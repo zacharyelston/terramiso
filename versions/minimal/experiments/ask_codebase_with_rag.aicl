@@ -1,0 +1,80 @@
+# Ask Questions About Terramiso Using RAG
+# Query the indexed source code to understand how outputs work
+
+terraform {
+  required_providers {
+    naga = {
+      source = "aicl/naga"
+    }
+    pinecone = {
+      source = "aicl/pinecone"
+    }
+  }
+}
+
+provider "naga" {}
+provider "pinecone" {}
+
+locals {
+  question = "How do I access the response attribute from a naga_completion resource in an output block? Show me the code that evaluates output expressions and resolves resource references."
+}
+
+# Generate embedding for the question
+resource "naga_embedding" "question_embedding" {
+  model = "text-embedding-3-small"
+  texts = [local.question]
+  aiclResourceName = "question_embedding"
+}
+
+# Query Pinecone for relevant code
+resource "pinecone_query" "find_relevant_code" {
+  namespace = "terramiso-source"
+  vector = resource.naga_embedding.question_embedding.embeddings[0]
+  top_k = 5
+  include_metadata = true
+  aiclResourceName = "find_relevant_code"
+}
+
+# Build context from retrieved chunks
+locals {
+  context = join("\n\n---\n\n", [
+    for match in resource.pinecone_query.find_relevant_code.matches :
+    "RELEVANCE: ${match.score}\nCODE:\n${match.metadata.text}"
+  ])
+}
+
+# Ask the LLM with retrieved context
+resource "naga_completion" "answer_with_context" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    You are helping debug Terramiso/AICL, a Terraform-like system for AI workflows.
+    
+    QUESTION: ${local.question}
+    
+    RELEVANT SOURCE CODE:
+    ${local.context}
+    
+    Based on the source code above, provide:
+    1. How output evaluation currently works
+    2. Why resource.naga_completion.test.response might not be resolving
+    3. Specific file and line numbers to check
+    4. A concrete fix or workaround
+    
+    Be specific and reference the actual code you see.
+  EOT
+  max_tokens = 1500
+  temperature = 0.3
+  aiclResourceName = "answer_with_context"
+}
+
+output "question" {
+  value = local.question
+}
+
+output "relevant_code_found" {
+  value = "${length(resource.pinecone_query.find_relevant_code.matches)} relevant code chunks retrieved"
+}
+
+output "answer" {
+  value = resource.naga_completion.answer_with_context.response
+}

@@ -25,14 +25,14 @@ provider "splitter" {}
 # ============================================
 
 resource "loader_files" "test_docs" {
-  path = "./docs"
+  path = "versions/minimal/docs"
   glob = "*.md"
   max_files = 3
   aiclResourceName = "test_docs"
 }
 
 resource "loader_files" "test_code" {
-  path = "./src"
+  path = "versions/minimal/src"
   glob = "*.py"
   max_files = 3
   aiclResourceName = "test_code"

@@ -1,0 +1,44 @@
+# Simple test - just PM review
+terraform {
+  required_providers {
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "naga" {}
+
+# Product Manager Review
+resource "naga_completion" "pm_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Patricia the Product Manager, analyze this feature request:
+    
+    Add N1N.ai API as a new LLM provider to Terramiso.
+    
+    N1N API provides:
+    - Access to 400+ LLMs through unified OpenAI-compatible API
+    - Base URL: https://n1n.ai/v1/
+    - Support for all major models (OpenAI, Anthropic, Gemini, Llama, etc.)
+    - Competitive pricing (some models 1/10 of official price)
+    - Multimodal capabilities (text, images, video, audio)
+    
+    Provide:
+    1. Business value and ROI potential
+    2. User impact assessment (how does this help Terramiso users?)
+    3. Priority recommendation (P0-P3) with justification
+    4. Success metrics to track
+    5. Potential risks or concerns
+    6. Competitive advantage this provides
+    
+    Be strategic and focus on outcomes over outputs.
+  EOT
+  max_tokens = 1000
+  temperature = 0.7
+  aiclResourceName = "pm_review"
+}
+
+output "pm_response" {
+  value = resource.naga_completion.pm_review.response
+}

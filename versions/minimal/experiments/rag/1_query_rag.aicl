@@ -1,0 +1,49 @@
+# Step 1: Query RAG systems and output raw results
+
+terraform {
+  required_providers {
+    pinecone = { source = "aicl/pinecone" }
+    naga = { source = "aicl/naga" }
+  }
+}
+
+provider "pinecone" {}
+provider "naga" {}
+
+variable "question" {
+  type = string
+}
+
+# Generate query embedding
+resource "naga_embedding" "query" {
+  text = var.question
+  model = "text-embedding-3-small"
+  aiclResourceName = "query_embedding"
+}
+
+# Query Terramiso source
+resource "pinecone_query" "terramiso" {
+  query_vector = resource.naga_embedding.query.embedding
+  index = "tofumiso-source"
+  namespace = "terramiso"
+  top_k = 5
+  aiclResourceName = "terramiso_results"
+}
+
+# Query OpenTofu source
+resource "pinecone_query" "opentofu" {
+  query_vector = resource.naga_embedding.query.embedding
+  index = "tofumiso-source"
+  namespace = "opentofu"
+  top_k = 5
+  aiclResourceName = "opentofu_results"
+}
+
+# Output the raw results
+output "terramiso_context" {
+  value = resource.pinecone_query.terramiso.results
+}
+
+output "opentofu_context" {
+  value = resource.pinecone_query.opentofu.results
+}

@@ -1,0 +1,77 @@
+# Query RAG systems - v4 (LLM processes raw results)
+
+terraform {
+  required_providers {
+    pinecone = { source = "aicl/pinecone" }
+    naga = { source = "aicl/naga" }
+  }
+}
+
+provider "pinecone" {}
+provider "naga" {}
+
+variable "question" {
+  type = string
+}
+
+variable "outline_section" {
+  type = string
+}
+
+# Generate query embedding
+resource "naga_embedding" "query" {
+  text = var.question
+  model = "text-embedding-3-small"
+  aiclResourceName = "query_embedding"
+}
+
+# Query Terramiso source
+resource "pinecone_query" "terramiso" {
+  query_vector = resource.naga_embedding.query.embedding
+  index = "tofumiso-source"
+  namespace = "terramiso"
+  top_k = 5
+  aiclResourceName = "terramiso_results"
+}
+
+# Query OpenTofu source
+resource "pinecone_query" "opentofu" {
+  query_vector = resource.naga_embedding.query.embedding
+  index = "tofumiso-source"
+  namespace = "opentofu"
+  top_k = 5
+  aiclResourceName = "opentofu_results"
+}
+
+# Generate outline content with LLM
+resource "naga_completion" "outline_content" {
+  model = "gpt-4"
+  prompt = <<-EOT
+    You are writing the TofuMiso outline document: ${var.outline_section}
+    
+    Question: ${var.question}
+    
+    Raw context from Terramiso (current implementation):
+    ${resource.pinecone_query.terramiso.results}
+    
+    Raw context from OpenTofu (target protocol):
+    ${resource.pinecone_query.opentofu.results}
+    
+    Your task:
+    1. Synthesize the raw context from both sources.
+    2. Generate the content for the outline section in Markdown format.
+    3. Be specific, technical, and reference actual code patterns.
+    4. Adhere to these requirements:
+       - TofuMiso uses OpenTofu's tfplugin6.9 protocol as base
+       - Add AI extensions (Execute, Validate) as optional RPCs
+       - Keep content concise and modular
+       - Show how OpenTofu and TofuMiso work together
+  EOT
+  max_tokens = 2000
+  temperature = 0.3
+  aiclResourceName = "outline_content"
+}
+
+output "generated_content" {
+  value = resource.naga_completion.outline_content.response
+}

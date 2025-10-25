@@ -15,11 +15,15 @@ def run_baseline_test():
     print("=" * 70)
     
     try:
+        # The CWD is the project root, /app. We need to provide the full path to the script and experiment file.
+        # Explicitly pass the PYTHONPATH to the subprocess environment
+        env = {"PYTHONPATH": "/app"}
         result = subprocess.run(
-            ["python3", "run.py", "experiments/baseline_test.aicl"],
+            ["/usr/bin/python3", "versions/minimal/run.py", "versions/minimal/experiments/baseline_test.aicl"],
             capture_output=True,
             text=True,
-            cwd="/app"
+            cwd="/app",
+            env=env
         )
         
         # Parse the output to find resource creation status
@@ -37,13 +41,14 @@ def run_baseline_test():
             elif 'ERROR' in line or 'FAILED' in line:
                 resources_failed.append(line)
         
-        return resources_created, resources_failed, result.returncode
+        return resources_created, resources_failed, result.returncode, result.stdout, result.stderr
         
     except Exception as e:
         print(f"❌ Error running test: {e}")
-        return [], [str(e)], 1
+        # Return 5 values to match the try block's return signature
+        return [], [str(e)], 1, "", str(e)
 
-def display_results(resources_created, resources_failed, return_code):
+def display_results(resources_created, resources_failed, return_code, stdout, stderr):
     """Display results in a formatted matrix table"""
     
     print("\n")
@@ -151,10 +156,15 @@ def display_results(resources_created, resources_failed, return_code):
     print()
     
     # Show failures if any
-    if resources_failed:
-        print("❌ Errors detected:")
-        for error in resources_failed[:5]:  # Show first 5 errors
-            print(f"   {error}")
+    if passed_tests < total_tests:
+        print("❌ Raw output from failed test run:")
+        print("""
+STDOUT:
+{stdout}
+
+STDERR:
+{stderr}
+""")
         print()
     
     # Recommendations
@@ -174,6 +184,6 @@ def display_results(resources_created, resources_failed, return_code):
     return 0 if passed_tests == total_tests else 1
 
 if __name__ == "__main__":
-    resources_created, resources_failed, return_code = run_baseline_test()
-    exit_code = display_results(resources_created, resources_failed, return_code)
+    resources_created, resources_failed, return_code, stdout, stderr = run_baseline_test()
+    exit_code = display_results(resources_created, resources_failed, return_code, stdout, stderr)
     sys.exit(exit_code)
