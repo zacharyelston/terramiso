@@ -2,48 +2,54 @@
 services:
   tofu-aicl:
     build:
-      context: .
-      dockerfile: Dockerfile
+      # Build from the project root, not the current directory
+      context: ../..
+      dockerfile: versions/minimal/Dockerfile
     image: tofu-aicl:latest
     container_name: tofu-aicl
     env_file:
       - .env
+    environment:
+      - PYTHONPATH=/app
     volumes:
-      # Mount local directories for development
-      - ./docs:/app/docs:ro
-      - ./experiments:/app/experiments
-      - ./terraform.tfstate.d:/app/terraform.tfstate.d
-    command: python3 run.py rag_pipeline_test.aicl
+      # Mount the entire project root to /app
+      - ../..:/app
+    working_dir: /app
+    # Command is now relative to the project root
+    command: python3 versions/minimal/run.py versions/minimal/rag_pipeline_test.aicl
     
   # Test service with simple configuration
   tofu-aicl-test:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ../..
+      dockerfile: versions/minimal/Dockerfile
     image: tofu-aicl:latest
     container_name: tofu-aicl-test
     env_file:
       - .env
+    environment:
+      - PYTHONPATH=/app
     volumes:
-      - ./src:/app/src:ro
-      - ./experiments:/app/experiments
-      - ./cli:/app/cli:ro
-      - ./tests:/app/tests:ro
-    command: python3 run.py test_simple.aicl
+      - ../..:/app
+    working_dir: /app
+    command: python3 versions/minimal/run.py versions/minimal/test_simple.aicl
     profiles:
       - test
 
   # Interactive shell for debugging
   tofu-aicl-shell:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ../..
+      dockerfile: versions/minimal/Dockerfile
     image: tofu-aicl:latest
     container_name: tofu-aicl-shell
     env_file:
       - .env
+    environment:
+      - PYTHONPATH=/app
     volumes:
-      - .:/app
+      - ../..:/app
+    working_dir: /app
     command: /bin/bash
     stdin_open: true
     tty: true

@@ -57,6 +57,10 @@ class NagaProvider(provider_pb2_grpc.ProviderServicer):
     # --- Resource Management ---
     def ApplyResourceChange(self, request, context):
         config = MessageToDict(request.config)
+        
+        # Debug log to file
+        with open('/tmp/naga_debug.log', 'a') as f:
+            f.write(f"ApplyResourceChange: type_name={request.type_name}\n")
 
         # Use resource name from AICL config for consistent IDs
         resource_name = config.get('aiclResourceName', '')
@@ -70,13 +74,19 @@ class NagaProvider(provider_pb2_grpc.ProviderServicer):
 
         # Handle embeddings generation
         if request.type_name in ["embedding", "naga_embedding", "openrouter_embeddings"]:
+            with open('/tmp/naga_debug.log', 'a') as f:
+                f.write(f"Taking embeddings path\n")
             return self._generate_embeddings(resource_id, config, request.type_name)
 
-        # Handle chat/query
-        elif request.type_name in ["chat", "naga_chat", "openrouter_query"]:
+        # Handle chat/query/completion
+        elif request.type_name in ["chat", "naga_chat", "naga_completion", "openrouter_query"]:
+            with open('/tmp/naga_debug.log', 'a') as f:
+                f.write(f"Taking chat/completion path - calling _execute_chat\n")
             return self._execute_chat(resource_id, config, request.type_name)
 
         # Default: just store config
+        with open('/tmp/naga_debug.log', 'a') as f:
+            f.write(f"Taking DEFAULT path - just storing config\n")
         self.resources[resource_id] = {
             "id": resource_id,
             "type_name": request.type_name,
@@ -176,8 +186,12 @@ class NagaProvider(provider_pb2_grpc.ProviderServicer):
         messages = config.get('messages', [])
         model = config.get('model', 'anthropic/claude-3.5-sonnet')
 
+        # Support simple prompt format (convert to messages)
+        if not messages and 'prompt' in config:
+            messages = [{"role": "user", "content": config['prompt']}]
+
         if not messages:
-            diag = self._create_diagnostic(provider_pb2.Diagnostic.ERROR, "No messages provided")
+            diag = self._create_diagnostic(provider_pb2.Diagnostic.ERROR, "No messages or prompt provided")
             return provider_pb2.ApplyResourceChangeResponse(diagnostics=[diag])
 
         try:

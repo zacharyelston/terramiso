@@ -1,0 +1,22 @@
+# Test - can we see the response in output?
+terraform {
+  required_providers {
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "naga" {}
+
+resource "naga_completion" "hello" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = "Say exactly: Hello World"
+  max_tokens = 10
+  temperature = 0.0
+  aiclResourceName = "hello"
+}
+
+output "llm_response" {
+  value = resource.naga_completion.hello.response
+}

@@ -1,0 +1,44 @@
+# Simple: Just load the evaluator and output code
+# We'll read it directly to understand how outputs work
+
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+  }
+}
+
+provider "loader" {}
+
+# Load the evaluator code (handles output expressions)
+resource "loader_files" "evaluator" {
+  path = "./src/aicl"
+  glob = "*evaluator*.py"
+  max_files = 10
+  aiclResourceName = "evaluator"
+}
+
+# Load the engine code (runs experiments)
+resource "loader_files" "engine" {
+  path = "./src/aicl/core"
+  glob = "engine.py"
+  max_files = 1
+  aiclResourceName = "engine"
+}
+
+# Load state manager (stores resource attributes)
+resource "loader_files" "state_manager" {
+  path = "./src/aicl/state"
+  glob = "*.py"
+  max_files = 5
+  aiclResourceName = "state_manager"
+}
+
+# Load the show_outputs script to see how it works
+resource "loader_files" "show_outputs_script" {
+  path = "."
+  glob = "show_outputs.py"
+  max_files = 1
+  aiclResourceName = "show_outputs_script"
+}

@@ -1,0 +1,44 @@
+# Simple LLM Test - Verify Naga Provider Works
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "loader" {}
+provider "naga" {}
+
+# Load some documentation
+resource "loader_files" "docs" {
+  path = "./docs"
+  glob = "*.md"
+  max_files = 2
+  aiclResourceName = "docs"
+}
+
+# Test a simple LLM call
+resource "naga_completion" "test" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = "Say 'Hello from Terramiso!' in exactly 5 words."
+  max_tokens = 20
+  temperature = 0.7
+  aiclResourceName = "test"
+}
+
+# Output results
+output "test_status" {
+  value = "✅ LLM test complete"
+}
+
+output "llm_response" {
+  value = resource.naga_completion.test.response
+}
+
+output "docs_loaded" {
+  value = "Loaded ${length(resource.loader_files.docs.files)} documentation files"
+}

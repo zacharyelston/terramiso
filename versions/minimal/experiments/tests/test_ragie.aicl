@@ -1,0 +1,13 @@
+terraform {
+  required_providers {
+    ragie = { source = "aicl/ragie" }
+  }
+}
+
+provider "ragie" {}
+
+resource "ragie_query" "test_ragie" {
+  query = "What is Terramiso?"
+  top_k = 3
+  aiclResourceName = "test_ragie"
+}

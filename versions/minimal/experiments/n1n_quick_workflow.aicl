@@ -1,0 +1,41 @@
+# Quick N1N Workflow - 3 Key Personas
+terraform {
+  required_providers {
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "naga" {}
+
+locals {
+  feature = "Add N1N.ai API as LLM provider - 400+ models, OpenAI-compatible, cost savings"
+}
+
+# PM Review
+resource "naga_completion" "pm" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = "As PM, assess: ${local.feature}. Give: business value, priority (P0-P3), ROI. 150 words max."
+  max_tokens = 300
+  temperature = 0.7
+  aiclResourceName = "pm"
+}
+
+# Oscar's Critique  
+resource "naga_completion" "oscar" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = "As Oscar the Grouch, critique: ${local.feature}. Why will this fail? What's wrong with it? 150 words max."
+  max_tokens = 300
+  temperature = 0.8
+  aiclResourceName = "oscar"
+}
+
+# Tech Lead
+resource "naga_completion" "tech" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = "As Tech Lead, design: ${local.feature}. Architecture, complexity, timeline. 150 words max."
+  max_tokens = 300
+  temperature = 0.7
+  aiclResourceName = "tech"
+}

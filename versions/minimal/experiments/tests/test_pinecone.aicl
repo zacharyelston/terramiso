@@ -1,0 +1,19 @@
+terraform {
+  required_providers {
+    pinecone = { source = "aicl/pinecone" }
+  }
+}
+
+provider "pinecone" {}
+
+resource "pinecone_upsert" "test_pinecone" {
+  namespace = "baseline-test"
+  vectors = [
+    {
+      id = "test-1"
+      values = [0.1, 0.2, 0.3, 0.4, 0.5]
+      metadata = { test = "baseline" }
+    }
+  ]
+  aiclResourceName = "test_pinecone"
+}

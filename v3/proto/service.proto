@@ -1,0 +1,62 @@
+// Main AIProvider service definition
+
+syntax = "proto3";
+package aiprovider;
+
+import "provider.proto";
+import "operations.proto";
+import "functions.proto";
+
+option go_package = "github.com/terramiso/v3/proto";
+
+// AIProvider service defines the interface between Terramiso core and AI providers
+service AIProvider {
+    //////// Provider Metadata and Capabilities
+    
+    // GetMetadata returns information about the provider
+    rpc GetMetadata(GetMetadata.Request) returns (GetMetadata.Response);
+    
+    // GetProviderSchema returns the schema for provider configuration and operations
+    rpc GetProviderSchema(GetProviderSchema.Request) returns (GetProviderSchema.Response);
+    
+    //////// Provider Configuration
+    
+    // ValidateProviderConfig validates the provider configuration
+    rpc ValidateProviderConfig(ValidateProviderConfig.Request) returns (ValidateProviderConfig.Response);
+    
+    // ConfigureProvider configures the provider with the given configuration
+    rpc ConfigureProvider(ConfigureProvider.Request) returns (ConfigureProvider.Response);
+    
+    //////// Operations
+    
+    // ValidateOperationConfig validates an operation configuration
+    rpc ValidateOperationConfig(ValidateOperationConfig.Request) returns (ValidateOperationConfig.Response);
+    
+    // PlanOperation plans an operation execution (dry-run, cost estimation)
+    rpc PlanOperation(PlanOperation.Request) returns (PlanOperation.Response);
+    
+    // ExecuteOperation executes an operation (supports streaming)
+    rpc ExecuteOperation(ExecuteOperation.Request) returns (stream ExecuteOperation.Response);
+    
+    //////// Functions
+    
+    // GetFunctions returns the definitions of all provider functions
+    rpc GetFunctions(GetFunctions.Request) returns (GetFunctions.Response);
+    
+    // CallFunction executes a provider function
+    rpc CallFunction(CallFunction.Request) returns (CallFunction.Response);
+    
+    //////// Lifecycle
+    
+    // Stop signals the provider to halt any in-flight operations
+    rpc Stop(Stop.Request) returns (Stop.Response);
+}
+
+// Stop signals the provider to stop
+message Stop {
+    message Request {}
+    
+    message Response {
+        string error = 1;
+    }
+}

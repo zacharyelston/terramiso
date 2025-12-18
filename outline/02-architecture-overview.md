@@ -1,163 +1,124 @@
 # Architecture Overview
 
-## High-Level System Diagram
+## System Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                   User Interface Layer                       │
-│              (CLI / Web Dashboard / API)                     │
-└─────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────┐
-│                       AICL Engine Core                       │
-│  ┌──────────┐ ┌──────────┐ ┌─────────┐ ┌────────────────┐ │
-│  │  Parser  │→│Evaluator │→│ Planner │→│   Executor     │ │
-│  └──────────┘ └──────────┘ └─────────┘ └────────────────┘ │
-│                                              ↓               │
-│                                    ┌──────────────────┐     │
-│                                    │  State Manager   │     │
-│                                    └──────────────────┘     │
-└─────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────┐
-│                    Provider Layer (gRPC)                     │
-│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────────┐  │
-│  │   LLM    │ │ Embedder │ │ VectorDB │ │  RAG Service │  │
-│  │Providers │ │Providers │ │Providers │ │   Providers  │  │
-│  └──────────┘ └──────────┘ └──────────┘ └──────────────┘  │
-└─────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────┐
-│         External Services (OpenAI, Pinecone, etc)           │
-└─────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────┐
+│         TofuMiso Engine                 │
+│  Parser → Evaluator → Planner → Executor│
+│                ↓                        │
+│          State Manager                  │
+└─────────────────────────────────────────┘
+                 ↓
+┌─────────────────────────────────────────┐
+│    gRPC (tfplugin6.9 protocol)         │
+└─────────────────────────────────────────┘
+                 ↓
+┌─────────────────────────────────────────┐
+│           Providers                     │
+│  ┌──────────────┐  ┌─────────────┐    │
+│  │   OpenTofu   │  │  TofuMiso   │    │
+│  │  (Standard)  │  │ (AI-Extended)│    │
+│  └──────────────┘  └─────────────┘    │
+└─────────────────────────────────────────┘
+                 ↓
+┌─────────────────────────────────────────┐
+│      External Services                  │
+│  Infrastructure + AI APIs               │
+└─────────────────────────────────────────┘
 ```
 
-## Architectural Patterns
+---
 
-### 1. Configuration-as-Data
-- Metadata externalized to YAML/HCL
-- No hardcoded provider logic
-- Schema-validated configurations
-- Fail-fast validation at load time
+## Core Principles
 
-### 2. Provider Plugin Architecture
-- gRPC-based microservices
-- Auto-discovery from file system
-- Isolated provider processes
+### 1. OpenTofu Protocol Foundation
+- Base: tfplugin6.9 (all required RPCs)
+- Extensions: Execute, Validate, GetCapabilities (optional)
+- Data format: DynamicValue (msgpack/json)
+- Compatible with OpenTofu providers
+
+### 2. Provider Isolation
+- Each provider = separate gRPC process
+- No shared state between providers
 - Graceful failure handling
+- Independent lifecycle management
 
-### 3. Layered Architecture
-```
-Presentation Layer  → CLI, Web UI
-Application Layer   → Engine (Parser, Evaluator, Planner, Executor)
-Domain Layer        → Resources, Providers, State
-Infrastructure      → gRPC, Storage, Observability
-```
+### 3. Declarative Configuration
+- HCL syntax (OpenTofu-compatible)
+- Resource dependency graph
+- Automatic ordering via topological sort
+- Reproducible workflows
 
-### 4. Storage Abstraction
-- Interface: `StorageBackend` (abstract base)
-- Implementations: InMemory, SQLite, PostgreSQL
-- Strategy pattern for tier selection
-
-### 5. Immutable State
+### 4. Immutable State
 - State files are snapshots
-- State locking for concurrent operations
-- Copy-on-write semantics
+- Atomic writes (temp file + rename)
+- No concurrent modification (sequential execution)
+
+---
 
 ## Execution Flow
 
-### Standard Workflow
+### Resource Lifecycle
 ```
-User writes .aicl file
-         ↓
-Parser reads HCL → AST
-         ↓
-Evaluator resolves variables/expressions
-         ↓
-Planner builds dependency graph → topological sort
-         ↓
-Executor provisions resources (via gRPC providers)
-         ↓
-State Manager persists resource state
-         ↓
-Output results (stdout/JSON/database)
+Parse HCL → Build dependency graph → Execute in order
+                                           ↓
+                                    gRPC to provider
+                                           ↓
+                                    Update state
 ```
 
 ### Provider Lifecycle
 ```
-1. Discovery    → Scan providers/ directory
-2. Validation   → Schema check config.yaml
-3. Registration → Load into registry
-4. Launch       → Start gRPC server subprocess
-5. Invoke       → Send RPC requests
-6. Shutdown     → Graceful termination + cleanup
+1. Start    → Launch gRPC subprocess
+2. Configure → Send provider config
+3. Execute  → ApplyResourceChange RPC
+4. Shutdown → Graceful termination
 ```
 
-### Matrix Experiment Flow
-```
-Load test-variables.yaml
-         ↓
-Generate AICL configs (template expansion)
-         ↓
-Execute experiments (parallel or sequential)
-         ↓
-Collect metrics (cost, latency, quality)
-         ↓
-Grade with LLM-as-Judge
-         ↓
-Store results in database
-         ↓
-Generate comparative analysis
-```
+---
 
-## Concurrency Model
+## Execution Model
 
-### Parallel Execution
-- Independent resources execute concurrently
-- Dependency graph determines safe parallelism
-- Configurable max concurrency
+### Current: Sequential
+- Resources execute one at a time
+- Dependency order enforced
+- No state locking needed
+- Simple and predictable
 
-### Provider Isolation
-- Each provider = separate process
-- gRPC handles inter-process communication
-- No shared state between providers
+### Future: Parallel (Planned)
+- Independent resources could run concurrently
+- Would require state locking
+- Configurable concurrency limits
 
-### State Locking
-- File-based locks for state files
-- Prevents concurrent modifications
-- Lease timeout for crashed processes
+---
 
-## Error Handling Strategy
+## Error Handling
 
 ### Fail-Fast
-- Configuration errors abort before execution
+- Invalid HCL aborts immediately
 - Schema validation at parse time
-- Provider availability check before plan
+- Provider availability checked before execution
 
 ### Graceful Degradation
 - Provider failures marked in state
-- Partial execution allowed (with warnings)
+- Partial execution allowed
 - Retry logic for transient errors
 
-### Rollback
-- State snapshots before operations
-- Automatic rollback on critical failures
-- Manual state recovery commands
+---
 
-## Observability Architecture
+## Observability
 
-### Distributed Tracing (OpenTelemetry)
+### Tracing (OpenTelemetry)
 - Span per resource operation
 - Provider call tracking
-- End-to-end workflow visibility
+- End-to-end visibility
 
-### Metrics Collection
-- Token usage (input/output)
-- API call latency
-- Cost per operation
+### Metrics
+- Token usage and costs
+- API latency
 - Success/failure rates
 
 ### Logging
-- Structured logs (JSON format)
-- Log levels: DEBUG, INFO, WARN, ERROR
-- Contextual information (request IDs, resource names)
+- Structured JSON logs
+- Contextual information (resource IDs, spans)

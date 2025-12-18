@@ -1,0 +1,16 @@
+terraform {
+  required_providers {
+    ragie = { source = "aicl/ragie" }
+  }
+}
+
+provider "ragie" {}
+
+# Query your answera partition
+resource "ragie_query" "answera_search" {
+  query = "What documentation is available?"
+  top_k = 10
+  rerank = true
+  partition = "answera"
+  aiclResourceName = "answera_search"
+}

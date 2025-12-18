@@ -1,0 +1,35 @@
+# Test: Can we write files from inside Docker?
+terraform {
+  required_providers {
+    cmd = {
+      source = "aicl/command_assertion"
+    }
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "cmd" {}
+provider "naga" {}
+
+# Test LLM call
+resource "naga_completion" "test" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = "Say: Hello World"
+  max_tokens = 10
+  temperature = 0.0
+  aiclResourceName = "test"
+}
+
+# Try to write to experiments directory (which is mounted)
+resource "cmd_exec" "write_test" {
+  command = "echo 'Test response from LLM' > /app/experiments/n1n_provider/test_output.txt"
+  aiclResourceName = "write_test"
+}
+
+# Also try to echo the response directly
+resource "cmd_exec" "echo_response" {
+  command = "echo 'LLM said: ${resource.naga_completion.test.response}' > /app/experiments/n1n_provider/llm_response.txt"
+  aiclResourceName = "echo_response"
+}

@@ -1,0 +1,15 @@
+terraform {
+  required_providers {
+    openai = { source = "aicl/openai" }
+  }
+}
+
+provider "openai" {}
+
+resource "openai_completion" "test_openai" {
+  model = "gpt-4o-mini"
+  prompt = "Respond with exactly: 'OpenAI OK'"
+  max_tokens = 10
+  temperature = 0.0
+  aiclResourceName = "test_openai"
+}

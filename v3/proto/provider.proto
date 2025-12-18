@@ -1,0 +1,87 @@
+// Provider configuration and metadata
+
+syntax = "proto3";
+package aiprovider;
+
+import "common.proto";
+import "schema.proto";
+import "functions.proto";
+
+option go_package = "github.com/terramiso/v3/proto";
+
+// GetMetadata returns provider metadata and capabilities
+message GetMetadata {
+    message Request {}
+    
+    message Response {
+        ServerCapabilities server_capabilities = 1;
+        repeated Diagnostic diagnostics = 2;
+        repeated OperationMetadata operations = 3;
+        repeated FunctionMetadata functions = 4;
+    }
+    
+    message ServerCapabilities {
+        bool plan_destroy = 1;
+        GetProviderSchemaOptional get_provider_schema_optional = 2;
+        bool move_resource_state = 3;
+    }
+    
+    message GetProviderSchemaOptional {
+        bool supported = 1;
+    }
+    
+    message OperationMetadata {
+        string type_name = 1;
+    }
+    
+    message FunctionMetadata {
+        string name = 1;
+    }
+}
+
+// GetProviderSchema returns the schema for provider configuration
+message GetProviderSchema {
+    message Request {}
+    
+    message Response {
+        Schema provider = 1;
+        map<string, Schema> operations = 2;
+        repeated Diagnostic diagnostics = 3;
+        Schema provider_meta = 4;
+        ServerCapabilities server_capabilities = 5;
+        map<string, Function> functions = 6;
+    }
+    
+    message ServerCapabilities {
+        bool plan_destroy = 1;
+        GetProviderSchemaOptional get_provider_schema_optional = 2;
+        bool move_resource_state = 3;
+    }
+    
+    message GetProviderSchemaOptional {
+        bool supported = 1;
+    }
+}
+
+// ValidateProviderConfig validates provider configuration
+message ValidateProviderConfig {
+    message Request {
+        DynamicValue config = 1;
+    }
+    
+    message Response {
+        repeated Diagnostic diagnostics = 1;
+    }
+}
+
+// ConfigureProvider configures the provider
+message ConfigureProvider {
+    message Request {
+        string terramiso_version = 1;
+        DynamicValue config = 2;
+    }
+    
+    message Response {
+        repeated Diagnostic diagnostics = 1;
+    }
+}

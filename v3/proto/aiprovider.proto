@@ -1,0 +1,30 @@
+// Terramiso v3 AI Provider Protocol
+// Inspired by OpenTofu's tfplugin6.9.proto
+// Adapted for LLM and AI operations
+//
+// This file aggregates all protocol definitions for convenience.
+// The protocol is split into modular files:
+//   - common.proto: Shared types (DynamicValue, Diagnostic, AttributePath)
+//   - schema.proto: Configuration schemas
+//   - provider.proto: Provider lifecycle (metadata, configuration)
+//   - operations.proto: Operation execution (validate, plan, execute)
+//   - functions.proto: Reusable functions
+//   - service.proto: Main AIProvider service definition
+//
+// See README.md for details on the modular structure.
+
+syntax = "proto3";
+package aiprovider;
+
+// Import all modular protocol files
+import "common.proto";
+import "schema.proto";
+import "provider.proto";
+import "operations.proto";
+import "functions.proto";
+import "service.proto";
+
+option go_package = "github.com/terramiso/v3/proto";
+
+// All types and services are defined in the imported files.
+// This file exists for backward compatibility and convenience.

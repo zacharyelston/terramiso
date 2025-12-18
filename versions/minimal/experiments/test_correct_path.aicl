@@ -1,0 +1,30 @@
+# Test: Use the correct path to access response
+terraform {
+  required_providers {
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "naga" {}
+
+resource "naga_completion" "test" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = "Say exactly: Hello from Terramiso"
+  max_tokens = 20
+  temperature = 0.0
+  aiclResourceName = "test"
+}
+
+output "wrong_path" {
+  value = "WRONG: resource.naga_completion.test.response"
+}
+
+output "correct_path" {
+  value = "CORRECT: resource.naga_completion.test.attributes.response"
+}
+
+output "test_correct_path" {
+  value = resource.naga_completion.test.attributes.response
+}

@@ -1,0 +1,18 @@
+# Ultra simple - just one LLM call
+terraform {
+  required_providers {
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "naga" {}
+
+resource "naga_completion" "hello" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = "Say exactly: Hello World"
+  max_tokens = 10
+  temperature = 0.0
+  aiclResourceName = "hello"
+}

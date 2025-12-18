@@ -1,0 +1,38 @@
+# Test single persona - PM review
+terraform {
+  required_providers {
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "naga" {}
+
+locals {
+  feature_request = "Add N1N.ai API as a new LLM provider to Terramiso. N1N provides access to 400+ LLMs through one API."
+}
+
+resource "naga_completion" "pm_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As Patricia the Product Manager, analyze this feature request:
+    
+    ${local.feature_request}
+    
+    Provide:
+    1. Business value and ROI potential
+    2. User impact assessment
+    3. Priority recommendation (P0-P3)
+    4. Success metrics
+    
+    Be concise (200 words max).
+  EOT
+  max_tokens = 500
+  temperature = 0.7
+  aiclResourceName = "pm_review"
+}
+
+output "pm_response" {
+  value = "Response saved to state file"
+}

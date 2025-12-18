@@ -1,68 +1,76 @@
 # Vision and Goals
 
 ## Project Vision
-tofu-aicl is the "Terraform for AI workflows" - a declarative infrastructure framework that enables ephemeral, just-in-time provisioning of AI systems through Infrastructure-as-Code.
+
+**TofuMiso** is OpenTofu for AI workflows - extending OpenTofu's proven infrastructure-as-code model with AI-specific capabilities for orchestration, experimentation, and deployment.
+
+**Positioning:** "Use OpenTofu for infrastructure, TofuMiso for AI workflows, or both together."
+
+---
 
 ## Core Value Propositions
 
-### 1. Declarative Configuration
-- Define AI pipelines in HCL (HashiCorp Configuration Language)
-- Version control your AI infrastructure
-- Reproducible, auditable workflows
+### 1. OpenTofu Compatible
+- Uses OpenTofu's provider protocol (tfplugin6.9)
+- Access to 3000+ existing OpenTofu providers
+- Familiar HCL syntax and workflow patterns
+- Compatible state management
 
-### 2. Test-Driven AI Development
-- Matrix experiments for systematic testing
+### 2. AI-First Extensions
+- **Streaming responses** via Execute RPC
+- **Quality validation** via Validate RPC  
+- **Cost tracking** for tokens and API calls
+- **LLM-as-Judge** for automated scoring
+
+### 3. Experimentation Framework
+- Matrix experiments (test multiple configurations)
 - A/B testing for model selection
-- Algorithmic experimentation with metrics
-- Compare performance across configurations
+- Systematic comparison and grading
+- Performance benchmarking
 
-### 3. Provider Abstraction
-- Unified interface for heterogeneous AI services
-- Swap providers without changing workflow logic
-- Multi-cloud, multi-vendor support
+### 4. RAG Pipeline Orchestration
+- Declarative pipeline definitions
+- Resource dependency management
+- Built-in observability
+- End-to-end workflow tracking
 
-### 4. Built-in Observability
-- OpenTelemetry distributed tracing
-- Cost tracking per execution
-- Performance metrics (latency, tokens)
-- Quality scoring with LLM-as-Judge
-
-### 5. Dual-Tier Business Model
-- **Free CLI**: Local execution, in-memory/SQLite storage
-- **Paid Web**: Managed SaaS, PostgreSQL, collaboration features
+---
 
 ## Target Users
 
-### Primary: AI Engineers
-- Building RAG pipelines
-- Evaluating LLM providers
-- Optimizing prompt templates
-- Running systematic experiments
+### AI Engineers
+- Build and deploy RAG pipelines
+- Compare LLM providers systematically
+- Optimize prompt templates
+- Run cost/performance experiments
 
-### Secondary: ML Researchers
-- Comparing embedding models
-- Testing retrieval strategies
-- Benchmarking AI systems
+### ML Researchers  
+- Benchmark embedding models
+- Test retrieval strategies
+- Compare AI system architectures
 
-### Tertiary: DevOps/Platform Teams
-- Deploying AI infrastructure
-- Managing API costs
-- Enforcing governance policies
+### Platform Teams
+- Deploy AI + infrastructure together
+- Manage API costs and quotas
+- Enforce governance policies
+
+---
 
 ## Success Criteria
 
 ### Technical
-- Parse 100% of valid HCL configurations
-- <2 second provider startup time
-- Support 10+ concurrent experiments
-- 99.9% test coverage
+- OpenTofu protocol compliance (tfplugin6.9)
+- Can use real OpenTofu providers
+- <2 second provider startup
+- >90% test coverage
 
-### Business
-- Free tier: Acquire 1000+ developers in first 6 months
-- Paid tier: 10% conversion rate
-- Ecosystem: 20+ community-contributed providers
+### Ecosystem
+- 10+ TofuMiso AI providers
+- 100+ OpenTofu providers tested
+- 50+ example workflows
+- Active community contributions
 
-### User Experience
-- Single command to run experiments
-- Clear, actionable metrics
-- Simple provider addition (drop-in config files)
+### Adoption
+- 1000+ developers in 6 months
+- 100+ production deployments
+- 10+ published case studies

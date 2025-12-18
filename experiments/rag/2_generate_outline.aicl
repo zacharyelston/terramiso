@@ -1,0 +1,26 @@
+# Step 2: Generate outline content from a given prompt
+
+terraform {
+  required_providers {
+    naga = { source = "aicl/naga" }
+  }
+}
+
+provider "naga" {}
+
+variable "final_prompt" {
+  type = string
+}
+
+# Generate outline content with LLM
+resource "naga_completion" "outline_content" {
+  model = "gpt-4"
+  prompt = var.final_prompt
+  max_tokens = 2000
+  temperature = 0.3
+  aiclResourceName = "outline_content"
+}
+
+output "generated_content" {
+  value = resource.naga_completion.outline_content.response
+}

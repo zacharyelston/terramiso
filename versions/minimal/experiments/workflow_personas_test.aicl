@@ -1,0 +1,350 @@
+# Software Team Personas Workflow Test
+# Tests a feature request flowing through different team members
+
+terraform {
+  required_providers {
+    loader = {
+      source = "aicl/file_loader"
+    }
+    naga = {
+      source = "aicl/naga"
+    }
+  }
+}
+
+provider "loader" {}
+provider "naga" {}
+
+# Load the personas configuration
+resource "loader_files" "personas" {
+  path = "./experiments/personas"
+  glob = "*.json"
+  max_files = 1
+  aiclResourceName = "personas"
+}
+
+# Feature request to evaluate
+locals {
+  feature_request = "Add real-time collaboration features to the document editor, allowing multiple users to edit simultaneously with live cursors and presence indicators."
+}
+
+# Phase 1: Discovery - Product Manager
+resource "naga_completion" "pm_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As a Product Manager, analyze this feature request from a business perspective:
+    
+    ${local.feature_request}
+    
+    Provide:
+    1. Business value and ROI potential
+    2. User impact assessment
+    3. Priority recommendation (P0-P3)
+    4. Success metrics to track
+    5. Potential risks or concerns
+    
+    Be strategic and focus on outcomes over outputs.
+  EOT
+  max_tokens = 800
+  temperature = 0.7
+  aiclResourceName = "pm_review"
+}
+
+# Phase 1: Discovery - Oscar the Grouch (Devil's Advocate)
+resource "naga_completion" "oscar_critique" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As the team skeptic, tear apart this idea:
+    
+    ${local.feature_request}
+    
+    Provide:
+    1. Why this is a terrible idea
+    2. All the ways this will fail
+    3. Hidden costs nobody is considering
+    4. Technical debt this will create
+    5. Why users won't actually use this
+    6. Better alternatives we should consider instead
+    
+    Be brutally honest. Find every flaw. Challenge assumptions.
+  EOT
+  max_tokens = 800
+  temperature = 0.8
+  aiclResourceName = "oscar_critique"
+}
+
+# Phase 2: Design - UX Designer
+resource "naga_completion" "ux_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As a UX Designer, evaluate the user experience for:
+    
+    ${local.feature_request}
+    
+    Context from PM: ${resource.naga_completion.pm_review.response}
+    
+    Provide:
+    1. User flow recommendations
+    2. UI/UX design considerations
+    3. Accessibility requirements
+    4. User pain points this addresses
+    5. Potential usability issues
+    6. Design patterns to follow
+    
+    Prioritize user needs and simplicity. Think mobile-first.
+  EOT
+  max_tokens = 800
+  temperature = 0.7
+  aiclResourceName = "ux_review"
+}
+
+# Phase 3: Planning - Technical Lead
+resource "naga_completion" "tech_lead_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As a Technical Lead, review this feature proposal:
+    
+    ${local.feature_request}
+    
+    PM Assessment: ${resource.naga_completion.pm_review.response}
+    UX Considerations: ${resource.naga_completion.ux_review.response}
+    Concerns Raised: ${resource.naga_completion.oscar_critique.response}
+    
+    Provide:
+    1. Technical feasibility assessment
+    2. Architecture recommendations
+    3. Technology stack suggestions
+    4. Estimated complexity (Low/Medium/High)
+    5. Technical risks and dependencies
+    6. Scalability considerations
+    
+    Be thorough but practical. Consider long-term maintainability.
+  EOT
+  max_tokens = 1000
+  temperature = 0.7
+  aiclResourceName = "tech_lead_review"
+}
+
+# Phase 4: Security Review
+resource "naga_completion" "security_review" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As a Security Engineer, perform a security review of:
+    
+    ${local.feature_request}
+    
+    Technical Approach: ${resource.naga_completion.tech_lead_review.response}
+    
+    Provide:
+    1. Security threats and attack vectors
+    2. Authentication/authorization requirements
+    3. Data protection recommendations
+    4. Compliance considerations (GDPR, SOC2, etc.)
+    5. Security testing requirements
+    6. Mitigation strategies
+    
+    Assume breach mentality. Be thorough about threats.
+  EOT
+  max_tokens = 800
+  temperature = 0.7
+  aiclResourceName = "security_review"
+}
+
+# Phase 5: Implementation - Senior Developer
+resource "naga_completion" "dev_breakdown" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As a Senior Developer, break down this feature into implementation tasks:
+    
+    ${local.feature_request}
+    
+    Architecture: ${resource.naga_completion.tech_lead_review.response}
+    Security Requirements: ${resource.naga_completion.security_review.response}
+    
+    Provide:
+    1. Detailed task breakdown with estimates
+    2. Code structure recommendations
+    3. Key components to build
+    4. Testing strategy
+    5. Potential edge cases to handle
+    6. Code quality considerations
+    
+    Be specific and actionable. Think about maintainability.
+  EOT
+  max_tokens = 1000
+  temperature = 0.7
+  aiclResourceName = "dev_breakdown"
+}
+
+# Phase 6: Testing - QA Engineer
+resource "naga_completion" "qa_plan" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As a QA Engineer, create a comprehensive test plan for:
+    
+    ${local.feature_request}
+    
+    Implementation Plan: ${resource.naga_completion.dev_breakdown.response}
+    
+    Provide:
+    1. Test scenarios (happy path and edge cases)
+    2. Integration test requirements
+    3. Performance test considerations
+    4. Security test cases
+    5. Potential bugs or issues to watch for
+    6. Acceptance criteria validation
+    
+    Be thorough and think of scenarios developers might miss.
+  EOT
+  max_tokens = 1000
+  temperature = 0.7
+  aiclResourceName = "qa_plan"
+}
+
+# Phase 7: Deployment - DevOps Engineer
+resource "naga_completion" "devops_plan" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = <<-EOT
+    As a DevOps Engineer, assess the deployment and operational requirements for:
+    
+    ${local.feature_request}
+    
+    Technical Implementation: ${resource.naga_completion.dev_breakdown.response}
+    
+    Provide:
+    1. Infrastructure requirements
+    2. Deployment strategy recommendations
+    3. Monitoring and alerting needs
+    4. Scalability considerations
+    5. Cost implications
+    6. Rollback and disaster recovery plan
+    
+    Focus on reliability, observability, and operational excellence.
+  EOT
+  max_tokens = 800
+  temperature = 0.7
+  aiclResourceName = "devops_plan"
+}
+
+# Outputs: Workflow Summary
+output "workflow_summary" {
+  value = {
+    feature = local.feature_request
+    
+    phase_1_discovery = {
+      pm_priority = "See PM review for priority"
+      oscar_concerns = "See Oscar's critique for concerns"
+    }
+    
+    phase_2_design = {
+      ux_approach = "See UX review for design approach"
+    }
+    
+    phase_3_planning = {
+      technical_complexity = "See Tech Lead review"
+    }
+    
+    phase_4_security = {
+      security_requirements = "See Security review"
+    }
+    
+    phase_5_implementation = {
+      task_breakdown = "See Developer breakdown"
+    }
+    
+    phase_6_testing = {
+      test_plan = "See QA plan"
+    }
+    
+    phase_7_deployment = {
+      deployment_strategy = "See DevOps plan"
+    }
+    
+    workflow_complete = "✅ Feature request evaluated by 7 team members across 7 phases"
+  }
+}
+
+output "team_perspectives" {
+  value = {
+    product_manager = {
+      role = "Patricia the PM"
+      focus = "Business value and ROI"
+      response_preview = substr(resource.naga_completion.pm_review.response, 0, 200)
+    }
+    
+    oscar_the_grouch = {
+      role = "Oscar the Pessimist"
+      focus = "Devil's advocate and critical review"
+      response_preview = substr(resource.naga_completion.oscar_critique.response, 0, 200)
+    }
+    
+    ux_designer = {
+      role = "Uma the UX Designer"
+      focus = "User experience and accessibility"
+      response_preview = substr(resource.naga_completion.ux_review.response, 0, 200)
+    }
+    
+    technical_lead = {
+      role = "Terry the Tech Lead"
+      focus = "Architecture and feasibility"
+      response_preview = substr(resource.naga_completion.tech_lead_review.response, 0, 200)
+    }
+    
+    security_engineer = {
+      role = "Sam the Security Expert"
+      focus = "Security threats and mitigations"
+      response_preview = substr(resource.naga_completion.security_review.response, 0, 200)
+    }
+    
+    senior_developer = {
+      role = "Dana the Developer"
+      focus = "Implementation and code quality"
+      response_preview = substr(resource.naga_completion.dev_breakdown.response, 0, 200)
+    }
+    
+    qa_engineer = {
+      role = "Quinn the QA"
+      focus = "Testing and quality assurance"
+      response_preview = substr(resource.naga_completion.qa_plan.response, 0, 200)
+    }
+    
+    devops_engineer = {
+      role = "Devon the DevOps"
+      focus = "Deployment and operations"
+      response_preview = substr(resource.naga_completion.devops_plan.response, 0, 200)
+    }
+  }
+}
+
+output "next_steps" {
+  value = <<-EOT
+    
+    ═══════════════════════════════════════════════════════════════
+                    WORKFLOW COMPLETE
+    ═══════════════════════════════════════════════════════════════
+    
+    Feature: Real-time collaboration for document editor
+    
+    ✅ Evaluated by 8 team members across 7 phases:
+       1. Discovery (PM + Oscar)
+       2. Design (UX)
+       3. Planning (Tech Lead)
+       4. Security Review (Security Engineer)
+       5. Implementation (Senior Developer)
+       6. Testing (QA Engineer)
+       7. Deployment (DevOps Engineer)
+    
+    Each perspective provides unique insights:
+    - PM focuses on business value
+    - Oscar challenges assumptions
+    - UX ensures great user experience
+    - Tech Lead validates feasibility
+    - Security identifies threats
+    - Developer breaks down tasks
+    - QA creates test plan
+    - DevOps plans deployment
+    
+    This multi-perspective approach ensures thorough evaluation!
+    
+  EOT
+}

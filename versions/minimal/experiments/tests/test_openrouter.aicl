@@ -1,0 +1,15 @@
+terraform {
+  required_providers {
+    openrouter = { source = "aicl/openrouter" }
+  }
+}
+
+provider "openrouter" {}
+
+resource "openrouter_query" "test_openrouter" {
+  model = "gpt-4o-mini-2024-07-18"
+  prompt = "Respond with exactly: 'OpenRouter OK'"
+  max_tokens = 10
+  temperature = 0.0
+  aiclResourceName = "test_openrouter"
+}

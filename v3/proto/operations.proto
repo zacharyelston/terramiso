@@ -1,0 +1,73 @@
+// Operation execution and planning
+
+syntax = "proto3";
+package aiprovider;
+
+import "common.proto";
+
+option go_package = "github.com/terramiso/v3/proto";
+
+// ValidateOperationConfig validates an operation configuration
+message ValidateOperationConfig {
+    message Request {
+        string type_name = 1;
+        DynamicValue config = 2;
+    }
+    
+    message Response {
+        repeated Diagnostic diagnostics = 1;
+    }
+}
+
+// PlanOperation plans an operation execution
+message PlanOperation {
+    message Request {
+        string type_name = 1;
+        DynamicValue prior_state = 2;
+        DynamicValue proposed_new_state = 3;
+        DynamicValue config = 4;
+        bytes prior_private = 5;
+        DynamicValue provider_meta = 6;
+    }
+    
+    message Response {
+        DynamicValue planned_state = 1;
+        repeated AttributePath requires_replace = 2;
+        bytes planned_private = 3;
+        repeated Diagnostic diagnostics = 4;
+        
+        // AI-specific planning info
+        int64 estimated_tokens = 5;
+        double estimated_cost = 6;
+        int64 estimated_duration_ms = 7;
+    }
+}
+
+// ExecuteOperation executes an operation with streaming support
+message ExecuteOperation {
+    message Request {
+        string type_name = 1;
+        DynamicValue prior_state = 2;
+        DynamicValue planned_state = 3;
+        DynamicValue config = 4;
+        bytes planned_private = 5;
+        DynamicValue provider_meta = 6;
+    }
+    
+    message Response {
+        DynamicValue new_state = 1;
+        bytes private = 2;
+        repeated Diagnostic diagnostics = 3;
+        
+        // Streaming support
+        bool is_complete = 4;
+        bytes chunk_data = 5;
+        int64 chunk_index = 6;
+        
+        // AI-specific metadata
+        int64 tokens_used = 7;
+        double cost = 8;
+        int64 duration_ms = 9;
+        string model_used = 10;
+    }
+}

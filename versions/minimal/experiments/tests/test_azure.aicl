@@ -1,0 +1,15 @@
+terraform {
+  required_providers {
+    azure = { source = "aicl/azure_openai" }
+  }
+}
+
+provider "azure" {}
+
+resource "azure_completion" "test_azure" {
+  deployment_name = "gpt-4o-mini"
+  prompt = "Respond with exactly: 'Azure OK'"
+  max_tokens = 10
+  temperature = 0.0
+  aiclResourceName = "test_azure"
+}

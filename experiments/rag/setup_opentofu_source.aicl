@@ -1,0 +1,92 @@
+# Load OpenTofu source code into RAG
+
+terraform {
+  required_providers {
+    loader = { source = "aicl/file_loader" }
+    text_splitter = { source = "aicl/text_splitter" }
+    naga = { source = "aicl/naga" }
+    pinecone = { source = "aicl/pinecone" }
+  }
+}
+
+provider "loader" {}
+provider "text_splitter" {}
+provider "naga" {}
+provider "pinecone" {}
+
+# Load protocol definitions
+resource "loader_files" "proto" {
+  path = "/Users/zacelston/code/opentofu/docs/plugin-protocol"
+  glob = "tfplugin6*.proto"
+  recursive = false
+  aiclResourceName = "opentofu_proto"
+}
+
+# Load plugin system
+resource "loader_files" "plugin" {
+  path = "/Users/zacelston/code/opentofu/internal/plugin"
+  glob = "*.go"
+  recursive = false
+  aiclResourceName = "opentofu_plugin"
+}
+
+# Load plugin6 system
+resource "loader_files" "plugin6" {
+  path = "/Users/zacelston/code/opentofu/internal/plugin6"
+  glob = "*.go"
+  recursive = false
+  aiclResourceName = "opentofu_plugin6"
+}
+
+# Load provider interface
+resource "loader_files" "providers" {
+  path = "/Users/zacelston/code/opentofu/internal/providers"
+  glob = "*.go"
+  recursive = false
+  aiclResourceName = "opentofu_providers"
+}
+
+# Combine all files
+locals {
+  all_files = concat(
+    resource.loader_files.proto.files,
+    resource.loader_files.plugin.files,
+    resource.loader_files.plugin6.files,
+    resource.loader_files.providers.files
+  )
+}
+
+# Chunk code
+resource "text_splitter" "chunks" {
+  texts = local.all_files
+  chunk_size = 1500
+  chunk_overlap = 300
+  aiclResourceName = "opentofu_chunks"
+}
+
+# Generate embeddings
+resource "naga_embedding" "vectors" {
+  texts = resource.text_splitter.chunks.chunks
+  model = "text-embedding-3-small"
+  aiclResourceName = "opentofu_embeddings"
+}
+
+# Upsert to Pinecone
+resource "pinecone_upsert" "store" {
+  vectors = resource.naga_embedding.vectors.embeddings
+  index = "tofumiso-source"
+  namespace = "opentofu"
+  aiclResourceName = "opentofu_store"
+}
+
+output "files_loaded" {
+  value = length(local.all_files)
+}
+
+output "chunks_created" {
+  value = length(resource.text_splitter.chunks.chunks)
+}
+
+output "vectors_stored" {
+  value = length(resource.pinecone_upsert.store.ids)
+}
